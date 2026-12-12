@@ -1,0 +1,190 @@
+{
+  "mode": "dockfloat",
+  "sample": "E:/AI/workbuddy/APP-PDF/folio/dist/sample.pdf",
+  "dockAtBoot": "float",
+  "errors": [],
+  "checks": {
+    "W0 usable text-layer words found": {
+      "ok": true,
+      "detail": [
+        {
+          "text": "Outline",
+          "x": 991,
+          "y": 481
+        },
+        {
+          "text": "Ctrl",
+          "x": 773,
+          "y": 557
+        },
+        {
+          "text": "Ctrl",
+          "x": 539,
+          "y": 605
+        },
+        {
+          "text": "Ctrl",
+          "x": 674,
+          "y": 605
+        },
+        {
+          "text": "Ctrl",
+          "x": 841,
+          "y": 605
+        },
+        {
+          "text": "width",
+          "x": 449,
+          "y": 633
+        }
+      ]
+    },
+    "F1 explicit float still floats the word card": {
+      "ok": true,
+      "detail": {
+        "panel": false,
+        "anyCards": 1,
+        "dockedCards": 0,
+        "cls": "word-card",
+        "title": "outline/'autlain/",
+        "meaning": "n. 大纲, 轮廓, 概要vt. 描画轮廓, 描述要点n. 大纲, 分级, 轮廓[计] 大纲, 分级, 轮廓",
+        "loading": false,
+        "wordLabel": null,
+        "selection": "",
+        "collapsed": true,
+        "popover": 0
+      }
+    },
+    "W2 float mode keeps working after stale selection": {
+      "ok": true,
+      "detail": {
+        "staleBeforeClick": {
+          "text": "rl .\nZoom with Ct",
+          "collapsed": false,
+          "popover": 1
+        },
+        "after": {
+          "panel": false,
+          "anyCards": 1,
+          "dockedCards": 0,
+          "cls": "word-card",
+          "title": "ctrl",
+          "meaning": "n. 计算机的Ctrl按键（控制键）",
+          "loading": false,
+          "wordLabel": null,
+          "selection": "",
+          "collapsed": true,
+          "popover": 0
+        }
+      }
+    },
+    "W3 drag selection does not trigger a word card": {
+      "ok": true,
+      "detail": {
+        "panel": false,
+        "anyCards": 0,
+        "dockedCards": 0,
+        "cls": null,
+        "title": null,
+        "meaning": null,
+        "loading": false,
+        "wordLabel": null,
+        "selection": "line to see this\ndocument's bookmarks, one for each section.",
+        "collapsed": false,
+        "popover": 1
+      }
+    },
+    "Z0 no renderer page errors": {
+      "ok": true,
+      "detail": []
+    }
+  },
+  "data": {
+    "pdfOpened": {
+      "thumbs": 4,
+      "page": null,
+      "textSpans": 238
+    },
+    "candidates": [
+      {
+        "text": "Outline",
+        "x": 991,
+        "y": 481
+      },
+      {
+        "text": "Ctrl",
+        "x": 773,
+        "y": 557
+      },
+      {
+        "text": "Ctrl",
+        "x": 539,
+        "y": 605
+      },
+      {
+        "text": "Ctrl",
+        "x": 674,
+        "y": 605
+      },
+      {
+        "text": "Ctrl",
+        "x": 841,
+        "y": 605
+      },
+      {
+        "text": "width",
+        "x": 449,
+        "y": 633
+      }
+    ],
+    "A_defaultClick": {
+      "panel": false,
+      "anyCards": 1,
+      "dockedCards": 0,
+      "cls": "word-card",
+      "title": "outline/'autlain/",
+      "meaning": "n. 大纲, 轮廓, 概要vt. 描画轮廓, 描述要点n. 大纲, 分级, 轮廓[计] 大纲, 分级, 轮廓",
+      "loading": false,
+      "wordLabel": null,
+      "selection": "",
+      "collapsed": true,
+      "popover": 0
+    },
+    "staleSelection": {
+      "text": "rl .\nZoom with Ct",
+      "collapsed": false,
+      "popover": 1
+    },
+    "afterStaleClick": {
+      "panel": false,
+      "anyCards": 1,
+      "dockedCards": 0,
+      "cls": "word-card",
+      "title": "ctrl",
+      "meaning": "n. 计算机的Ctrl按键（控制键）",
+      "loading": false,
+      "wordLabel": null,
+      "selection": "",
+      "collapsed": true,
+      "popover": 0
+    },
+    "dragOnly": {
+      "panel": false,
+      "anyCards": 0,
+      "dockedCards": 0,
+      "cls": null,
+      "title": null,
+      "meaning": null,
+      "loading": false,
+      "wordLabel": null,
+      "selection": "line to see this\ndocument's bookmarks, one for each section.",
+      "collapsed": false,
+      "popover": 1
+    }
+  },
+  "summary": {
+    "total": 5,
+    "passed": 5,
+    "failed": []
+  }
+}

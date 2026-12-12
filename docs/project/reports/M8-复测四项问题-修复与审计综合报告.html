@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M8 复测四项问题 · 修复与审计综合报告 · Folio PDF 精读工具</title>
+<style>
+  :root { --ink:#1c1b19; --muted:#5f5c56; --line:#e6e3dd; --bg:#faf9f6; --card:#fff; --accent:#c2412a; --ok:#1d7a4c; --warn:#a8641a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; }
+  .wrap { max-width:1120px; margin:0 auto; padding:42px 28px 80px; }
+  h1 { font-size:27px; margin:0 0 8px; letter-spacing:-.02em; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:26px; }
+  .lead { background:#fff5f2; border:1px solid #f2d6cf; border-left:4px solid var(--accent); border-radius:10px; padding:16px 20px; margin-bottom:26px; }
+  .lead b { color:var(--accent); }
+  h2 { font-size:18px; margin:34px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  h3 { font-size:15px; margin:22px 0 8px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; margin:12px 0 18px; }
+  th,td { padding:10px 12px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:#f3f1ec; font-size:12.5px; color:var(--muted); font-weight:600; white-space:nowrap; }
+  tr:last-child td { border-bottom:none; }
+  code { background:#f2f0ec; padding:1px 5px; border-radius:4px; font:12px/1.5 "Cascadia Code",Consolas,monospace; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:20px; font-size:11.5px; font-weight:600; }
+  .t-ok { background:#e6f4ec; color:var(--ok); }
+  .t-fix { background:#fdece8; color:var(--accent); }
+  .t-new { background:#eaf0fb; color:#345aa8; }
+  .t-na { background:#efece6; color:#6b675f; }
+  .box { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 20px; margin:12px 0; }
+  .flow { font:12.5px/1.85 Consolas,monospace; background:#1e1e1e; color:#e8e8e8; padding:14px 16px; border-radius:8px; overflow-x:auto; white-space:pre; }
+  .k { color:#8fd3ff; } .v { color:#f0b472; } .c { color:#8a9a8a; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  figure { margin:0; }
+  .shots img { width:100%; border:1px solid var(--line); border-radius:8px; display:block; }
+  .shots figcaption { font-size:12px; color:var(--muted); margin-top:6px; }
+  ul { margin:6px 0 10px; padding-left:22px; }
+  li { margin:4px 0; }
+  .note { border-left:3px solid var(--warn); background:#fff9ee; padding:10px 14px; border-radius:0 8px 8px 0; margin:12px 0; font-size:13px; }
+  .pass { color:var(--ok); font-weight:600; }
+  footer { margin-top:44px; padding-top:16px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+  @media (max-width:760px) { .grid2 { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>M8 复测四项问题 · 修复与审计综合报告</h1>
+<div class="sub">Folio PDF 精读工具 · 源码版 · 2026-12-13 00:05 · software-company 专家团交付（产品经理 / 工程师 / QA）</div>
+
+<div class="lead">
+<b>结论：</b>用户复测的 4 项问题全部闭环。①②是两个真实 Bug，已定位到根因并修复（其中②含"运行产物陈旧"+"划句后单击死锁"双层原因）；③是设计取舍而非功能缺失（全文能力一直在，只是入口隐蔽）；④需求审计完成——手册 41 条 FR 中核心精读闭环全落地，范围内无 P0 缺失。TypeScript 干净、构建成功、单测 <b>314/314</b>、真实 Electron 窗口端到端 <b>16/16</b>。
+</div>
+
+<h2>一、四项问题总览</h2>
+<table>
+<tr><th>#</th><th>你的问题</th><th>定性</th><th>处理</th><th>验证</th></tr>
+<tr>
+  <td>①</td>
+  <td>侧边栏无法下拉点击</td>
+  <td><span class="tag t-fix">真实 Bug</span></td>
+  <td>根因是"活动页缩略图自动滚入视野"的 effect 无条件改写 <code>scrollTop</code>，用户每次滚动都被拉回。加 <code>event.isTrusted</code> 守卫（1.5s 内真实滚动跳过自动定位）+ CSS flex 滚动加固</td>
+  <td><span class="tag t-ok">已修复</span> CDP 90 页实测：滚 700 静置 2.5s 零回弹；深滚到 16700 渲染 73–83 页；点击跳转与自动定位均正常</td>
+</tr>
+<tr>
+  <td>②</td>
+  <td>单击单词显示在左栏"还是没实现"</td>
+  <td><span class="tag t-fix">真实 Bug（双层）</span></td>
+  <td>(a) <code>dist/</code> 陈旧：源码已改默认 side，但从没重建，你运行的始终是旧逻辑（默认浮动）→ 已重建为 <code>App-Cl_BzSnD.js</code>；(b) <code>App.tsx</code> 的 enabled 含 <code>!liveSelection && !pinned</code>，划句后选区残留把查词 hook 永久禁用 → 已移除</td>
+  <td><span class="tag t-ok">已修复</span> 默认单击 "Outline" 出左栏词卡（真实释义）；划句残留后单击 "ctrl" 仍出卡；拖选整句只出 popover 不出卡（互斥未回归）</td>
+</tr>
+<tr>
+  <td>③</td>
+  <td>AI 强调只能看到单页，是否限制功能？</td>
+  <td><span class="tag t-na">设计取舍</span></td>
+  <td>选中段落提问时，代码<b>刻意</b>只传该段给 AI（token 成本控制）；全文读取能力一直在（上限 40 万字符，与手册一致）。切回全文：点 Ask AI 面板的 <code>×</code> 清除选中后提问</td>
+  <td><span class="tag t-ok">非缺口</span> 三层源码证据一致；手册无"选中段落仍全文问答"条款</td>
+</tr>
+<tr>
+  <td>④</td>
+  <td>检查功能/需求是否还有遗漏</td>
+  <td><span class="tag t-new">需求审计</span></td>
+  <td>对照手册 V2.6 全部 41 条 FR 逐条核查，产出需求覆盖对照表 + P0/P1/P2 补强清单</td>
+  <td><span class="tag t-ok">无 P0 缺失</span> 29 完全 / 6 部分 / 6 未实现（均为手册划入阶段③云端产品化，刻意不做）</td>
+</tr>
+</table>
+
+<h2>二、Bug 根因深挖</h2>
+
+<h3>2.1 侧边栏"拉不下去、点不到"的真相</h3>
+<div class="box">
+<p>不是滚动条本身坏了，而是 <code>Sidebar.tsx</code> 里一个"让活动页缩略图保持在视野内"的体验优化 effect 帮了倒忙：</p>
+<div class="flow"><span class="c">// 修复前：page 变化就无条件写 scrollTop</span>
+<span class="k">useEffect</span>(() =&gt; {
+  scroll.<span class="v">scrollTop</span> = /* 活动页位置 */;   <span class="c">// 用户每次滚动后都被拉回</span>
+}, [page]);
+
+<span class="c">// 修复后：记录真实用户滚动，1.5s 内跳过自动定位</span>
+onScroll(<span class="k">e</span>) { if (e.<span class="v">isTrusted</span>) userScrolledAt = now; }
+<span class="k">useEffect</span>(() =&gt; {
+  <span class="k">if</span> (now - userScrolledAt &lt; 1500) <span class="k">return</span>;  <span class="c">// 程序写的 scrollTop 不触发守卫</span>
+  scroll.scrollTop = /* 活动页位置 */;
+}, [page]);</div>
+<p>90 页长文档打开时页面尺寸分批到达、PDF.js 的 <code>pagechanging</code> 也会改动 page，导致滚动被反复劫持，虚拟化渲染范围退回顶部——表现就是"拉不下去"。CDP 实测：修复前滚轮 0→700，静置 1.4s 后回弹到 45.6；修复后静置 2.5s 仍停在 700。</p>
+</div>
+
+<h3>2.2 单击进左栏为何"始终没生效"</h3>
+<div class="box">
+<p><b>主因是运行产物陈旧</b>——这是你实际感知不到的关键：</p>
+<ul>
+<li>源码 <code>App.tsx</code> 在 23:50 已把默认值改成 <code>side</code>（单击即入左栏）；</li>
+<li>但 <code>dist/</code> 里的 JS 是更早的构建，默认值仍是 <code>float</code>（单击只在 PDF 上弹浮动小卡）。</li>
+<li>你运行的一直是旧逻辑，所以"功能"在源码里有、在你屏幕上没有。</li>
+</ul>
+<p><b>次因是真实代码死锁</b>：即使切到 side 模式，若用户先划过句，选区残留会让 <code>useWordLookup</code> 的 enabled 条件（含 <code>!liveSelection && !pinned</code>）永久为假——之后再单击任何单词都不出卡。M8 自测只验证了 localStorage 写入和源码正则，没有做"划句后再单击"的真实交互，因此漏网。</p>
+<p>修复：移除 enabled 中的死锁条件（hook 内部 <code>hadSelection</code> 已保证拖拽/单击互斥），并重建 <code>dist/</code> 让默认 side 真正进入运行产物。</p>
+</div>
+
+<h2>三、问题③ · AI 单页限制的完整解释</h2>
+<div class="box">
+<p>你截图中 DeepSeek 说的 "I can only see this one passage (p.63)…" 是<b>预期行为</b>，三层证据：</p>
+<ol>
+<li><code>src/AiPanel.tsx:292-298</code>：有选中段落时，<b>刻意</b>传空全文 <code>text:""</code> + <code>truncated:true</code>，只把选中段落放进消息——按量付费的 token 成本控制。</li>
+<li><code>documentText()</code> 全文读取能力始终存在，上限 <code>MAX_DOC_CHARS=400,000</code>，与手册"Ask AI 文本上限约 40 万字符"一致。</li>
+<li><code>electron/ai-prompt.cjs:7-8</code> 系统提示词明确要求"有选中段落就聚焦该段落"——AI 那句话正是严格遵守提示词。</li>
+</ol>
+<p><b>如何用全文提问：</b>点 Ask AI 面板里选中段落旁的 <code>×</code>（"Ask about the whole document instead"）清除段落标签，再提问即基于全文上下文。</p>
+</div>
+<div class="note">
+可选补强（未做，待你决定）：<b>A</b> 文案引导（零成本，推荐）— 在粉色提示条写明"点 × 可切回全文问答"；<b>B</b> 上下文范围选择器（选中/当前页/全文）— 全文约 10–13 万 token，成本/隐私/延迟上升，默认须保持"仅选中"；<b>C</b> 意图智能路由 — ROI 最低，暂不建议。
+</div>
+
+<h2>四、需求审计结论（问题④）</h2>
+<table>
+<tr><th>状态</th><th>数量</th><th>说明</th></tr>
+<tr><td>完全实现</td><td class="pass">29</td><td>核心精读闭环：点词 / 划句 / 下划线 / 句库 / 生词 / FSRS 复习 / 离线词典，全部落地</td></tr>
+<tr><td>部分实现</td><td>6</td><td>FR-03 书架、FR-06 划词即译、FR-09 翻译引擎可配、FR-19 标签 UI、FR-29 版面设置、FR-32 帮助引导</td></tr>
+<tr><td>未实现</td><td>6</td><td>FR-35~40 云端/账号/同步/配额/反馈/隐私——手册第 24 章明确划入"阶段③云端产品化"，本地版刻意不做，<b>不算遗漏</b></td></tr>
+</table>
+<h3>补强清单（按优先级）</h3>
+<table>
+<tr><th>级别</th><th>项目</th><th>建议</th></tr>
+<tr><td><span class="tag t-fix">P0</span></td><td><code>dist-package</code> 内 exe 仍是 M5 版本</td><td>正式分发前必须重新 electron-builder 打包；<code>build.publish</code> 指向自有 Releases，否则 FR-41 自动更新无源可查</td></tr>
+<tr><td rowspan="4"><span class="tag t-new">P1</span></td><td>FR-09 断网降级/来源标注闭环</td><td>补齐离线回退与译文来源标识</td></tr>
+<tr><td>FR-19 标签管理 UI</td><td>数据层 <code>tags</code> 字段已就绪，缺管理界面</td></tr>
+<tr><td>问题③ 文案引导 + 可选上下文选择器</td><td>先做 A 方案，视反馈再决定 B</td></tr>
+<tr><td>FR-03 书架重命名/移出</td><td>补齐文档管理基础操作</td></tr>
+<tr><td rowspan="5"><span class="tag t-na">P2</span></td><td>FR-06 划词即译实时模式</td><td>后续迭代</td></tr>
+<tr><td>FR-08 pin 回归用例</td><td>补测试覆盖</td></tr>
+<tr><td>FR-29 字号行距页边距</td><td>版面设置细化</td></tr>
+<tr><td>FR-32 帮助页补 40 万字符上限提示</td><td>文档说明</td></tr>
+<tr><td>smoke 第18项无沙箱复测 + Authenticode 签名</td><td>发布质量项</td></tr>
+</table>
+<p style="font-size:12.5px;color:var(--muted)">注：FR-11 长难句拆解（手册标 P2"暂缓"）在 M8 已通过"句子结构分析"超额实现。完整逐条对照见 <code>M8-需求审计报告.html</code>。</p>
+
+<h2>五、验证证据</h2>
+<table>
+<tr><th>检查</th><th>命令/方法</th><th>结果</th></tr>
+<tr><td>TypeScript</td><td><code>tsc --noEmit</code></td><td class="pass">干净</td></tr>
+<tr><td>单元测试</td><td><code>npm test</code>（vitest）</td><td class="pass">24 文件 / 314 例全过</td></tr>
+<tr><td>构建</td><td><code>vite build</code></td><td class="pass">成功；产物 hash <code>App-Cl_BzSnD.js</code>，QA 独立重建 hash 逐字一致（证明无陈旧产物）</td></tr>
+<tr><td>Bug① CDP</td><td>90 页 PDF 滚动/点击</td><td class="pass">6/6（浅滚零回弹、深滚可见后半段、点击跳转/自动定位正常）</td></tr>
+<tr><td>Bug② CDP</td><td>单击进左栏 + 死锁 + 互斥</td><td class="pass">5/5（默认出卡、划句残留后出卡、拖拽不出卡）</td></tr>
+<tr><td>float 边界 CDP</td><td>显式设 <code>folio:card-dock=float</code></td><td class="pass">5/5（尊重显式偏好，未被默认值强改）</td></tr>
+<tr><td>渲染异常</td><td>pageerror 监听</td><td class="pass">0</td></tr>
+</table>
+
+<h2>六、界面证据</h2>
+<div class="grid2 shots">
+<figure><img src="m8fix-qa/sidebar.png" alt="侧边栏深滚"><figcaption>图 1 · 侧边栏深滚到 79/90 页，活动页缩略图红框高亮，滚动条在底部——"拉不下去"已修复。</figcaption></figure>
+<figure><img src="m8fix-qa/word.png" alt="词卡交互"><figcaption>图 2 · 划选句子后的 popover（W3 步骤定格）；单击进左栏的实证在 <code>m8fix-qa/word.json</code>：W1/W2 均测得 <code>word-card docked</code> 与真实释义。</figcaption></figure>
+</div>
+
+<h2>七、改动文件与产物</h2>
+<table>
+<tr><th>文件</th><th>改动</th></tr>
+<tr><td><code>folio/src/Sidebar.tsx</code></td><td>isTrusted 用户滚动守卫 + 自动定位 effect 条件</td></tr>
+<tr><td><code>folio/src/App.tsx</code></td><td>useWordLookup enabled 移除死锁条件；默认 card-dock = side</td></tr>
+<tr><td><code>folio/src/styles.css</code></td><td><code>.sidebar-scroll</code> 加 <code>min-height:0; overscroll-behavior:contain</code></td></tr>
+<tr><td><code>folio/dist/</code></td><td>重建，新产物 <code>App-Cl_BzSnD.js</code></td></tr>
+<tr><td><code>verify-m8fix-qa.mjs</code> / <code>m8fix-qa/*</code></td><td>QA 独立验证脚本与数据/截图（可复跑）</td></tr>
+<tr><td><code>M8-需求审计报告.html</code></td><td>产品经理 41 条 FR 逐条审计</td></tr>
+</table>
+
+<div class="note">
+<b>交付提醒：</b>本次修复在源码版与 <code>folio/dist/</code> 生效。若你运行的是 <code>dist-package</code> 里的 exe，它仍是 M5 版本，须重新打包才能拿到本次修复。另外，曾手动选过"浮动"的用户，其本地设置仍保留，需在 设置 → 阅读 → 查词卡片位置 切回"左面板"。
+</div>
+
+<footer>
+Folio PDF 精读工具 · M8 复测四项问题综合报告 · 2026-12-13 00:05 · software-company 专家团（许清楚 / 寇豆码 / 严过关）· 主理人齐活林汇编
+</footer>
+
+</div>
+</body>
+</html>

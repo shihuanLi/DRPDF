@@ -5,8 +5,9 @@ import { copyText } from "./clipboard";
 import type { PDFDocumentProxy } from "./pdf";
 import { getAiHistory, saveAiHistory } from "./recent";
 import { ocrSession } from "./lib/ocr";
-import { AGY_URL, CLAUDE_CODE_URL, PROVIDERS, savedGeminiMode, savedProvider, saveAiPreference, signInChatGPT, subscribeAiPreferences, USAGE_URL } from "./ai";
+import { AGY_URL, CLAUDE_CODE_URL, CN_PROVIDERS, PROVIDERS, isCnProvider, savedAiModel, savedGeminiMode, savedProvider, saveAiPreference, signInChatGPT, subscribeAiPreferences, USAGE_URL } from "./ai";
 import { Modal } from "./Dialogs";
+import { useT } from "./i18n";
 import { readSetting } from "./preferences";
 
 const AiMarkdown = lazy(() => import("./AiMarkdown").then((module) => ({ default: module.AiMarkdown })));
@@ -136,6 +137,7 @@ interface Props {
 }
 
 export function AiPanel({ pdf, docId, persist, docName, context, onClearContext, onGoToPage, onSettings, onClose }: Props) {
+  const tr = useT();
   const ai = window.folioDesktop?.ai;
   const [status, setStatus] = useState<AiStatus | null>(null);
   const provider = useSyncExternalStore(subscribeAiPreferences, savedProvider);
@@ -145,7 +147,9 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
   const [models, setModels] = useState<{ id: string; name: string }[]>([]);
   const agyModels = useMemo(() => [{ id: "", name: "Default model" }, ...(status?.agy?.models ?? [])], [status?.agy?.models]);
   const modelKey = `folio:ai-model:${askProvider}`;
-  const savedModel = useSyncExternalStore(subscribeAiPreferences, () => readSetting(modelKey) ?? "");
+  // Fallback to the preset model for Chinese providers: the Settings model picker may display a
+  // default without having persisted it yet, which previously left the panel stuck on "Choose a model".
+  const savedModel = useSyncExternalStore(subscribeAiPreferences, () => savedAiModel(askProvider));
   const model = askProvider === "chatgpt" && models.length && !models.some(m => m.id === savedModel) ? models[0].id
     : askProvider === "agy" && savedModel && !agyModels.some(m => m.id === savedModel) ? "" : savedModel;
   const [messages, setMessages] = useState<Message[]>(() => conversations.get(docId)?.messages ?? []);
@@ -238,6 +242,10 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
     gemini: !!status?.gemini?.configured && !!model,
     openrouter: !!status?.openrouter?.configured && !!model,
     custom: !!status?.custom?.configured && !!model,
+    deepseek: !!status?.deepseek?.configured && !!model,
+    qwen: !!status?.qwen?.configured && !!model,
+    kimi: !!status?.kimi?.configured && !!model,
+    glm: !!status?.glm?.configured && !!model,
   };
   const ready = loaded && connected[askProvider];
 
@@ -281,7 +289,7 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
     onClearContext();
     try {
       const session = ocrSession(pdf);
-      const doc = (askProvider === "gemini" || askProvider === "openrouter" || askProvider === "custom") && context
+      const doc = (askProvider === "gemini" || askProvider === "openrouter" || askProvider === "custom" || isCnProvider(askProvider)) && context
         ? { text: "", truncated: true, recognized: !!session && (session.embedded.has(context.page) || !!session.pages.get(context.page)?.length) }
         : await documentText(pdf);
       if (preparing.current !== id) return;
@@ -311,13 +319,13 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
     setStatus(result.status);
   };
 
-  const placeholder = !ready ? "Connect an AI provider to ask questions"
-    : context ? "Ask about the selected passage…" : "Ask about this document…";
+  const placeholder = !ready ? tr("Connect an AI provider to ask questions")
+    : context ? tr("Ask about the selected passage…") : tr("Ask about this document…");
 
   return (
     <aside className="ai-panel" aria-label="Ask AI">
       <header className="ai-head">
-        <div className="ai-title"><Icon name="sparkle" size={16} /> Ask AI</div>
+        <div className="ai-title"><Icon name="sparkle" size={16} /> {tr("Ask AI")}</div>
         {ai && <select className="ai-provider" aria-label="AI provider" value={provider} disabled={!!busy}
           onChange={event => saveAiPreference("folio:ai-provider", event.target.value)}>
           {Object.entries(PROVIDERS).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
@@ -334,9 +342,9 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
 
       <div className="ai-body" ref={listRef}>
         {!ai ? (
-          <div className="ai-card"><p>Ask AI is available in the Folio desktop app.</p></div>
+          <div className="ai-card"><p>{tr("Ask AI is available in the Folio desktop app.")}</p></div>
         ) : !status ? (
-          <p className="ai-checking">Checking connections…</p>
+          <p className="ai-checking">{tr("Checking connections…")}</p>
         ) : provider === "chatgpt" && !chatgptConnected ? (
           <div className="ai-card">
             <h3>Use your ChatGPT plan</h3>
@@ -397,6 +405,12 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
             <h3>Connect an endpoint</h3>
             <p>{status.custom?.configured ? "Choose a model for your questions." : "Enter your server's address, an optional key, and a model in Settings."}</p>
             <button className="btn primary" onClick={onSettings}>Open Ask AI settings</button>
+          </div>
+        ) : isCnProvider(provider) && !connected[provider as CnProvider] ? (
+          <div className="ai-card">
+            <h3>{`Connect ${PROVIDERS[provider]}`}</h3>
+            <p>{status?.[provider as CnProvider]?.configured ? tr("Choose a model for your questions.") : tr("Add your API key in Ask AI settings. Your key stays encrypted on this device.")}</p>
+            <button className="btn primary" onClick={onSettings}>{tr("Open Ask AI settings")}</button>
           </div>
         ) : (
           <>
@@ -485,18 +499,18 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
             }}
           />
           {busy ? (
-            <button type="button" className="send-btn" onClick={stop} title="Stop" aria-label="Stop">
+            <button type="button" className="send-btn" onClick={stop} title={tr("Stop")} aria-label={tr("Stop")}>
               <Icon name="stop" size={15} />
             </button>
           ) : (
-            <button type="submit" className="send-btn" disabled={!ready || !input.trim()} title="Send (Enter)" aria-label="Send">
+            <button type="submit" className="send-btn" disabled={!ready || !input.trim()} title={`${tr("Send")} (Enter)`} aria-label={tr("Send")}>
               <Icon name="send" size={16} />
             </button>
           )}
         </form>
         {ready && (
           <div className="ai-meta">
-            {askProvider === "gemini" || askProvider === "openrouter" || askProvider === "custom" ? <button className="link small router-model-link" title={model} onClick={onSettings}>{model}</button> :
+            {askProvider === "gemini" || askProvider === "openrouter" || askProvider === "custom" || isCnProvider(askProvider) ? <button className="link small router-model-link" title={model} onClick={onSettings}>{model}</button> :
             <select value={model} onChange={(e) => saveAiPreference(modelKey, e.target.value)} aria-label="Model">
               {(askProvider === "chatgpt" ? models : askProvider === "agy" ? agyModels : CLAUDE_MODELS).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>}
@@ -504,6 +518,8 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
               <span>Using ChatGPT plan · <a href={USAGE_URL} target="_blank" rel="noreferrer">Manage usage</a></span>
             ) : askProvider === "agy" ? <span>Using Antigravity</span> : askProvider === "gemini" ? <span>Billed by Google</span> : askProvider === "openrouter" ? <span>Billed by OpenRouter</span> : askProvider === "custom" ? (
               <span title={status?.custom.baseUrl}>Sent to {status?.custom.configured ? new URL(status.custom.baseUrl).host : "your endpoint"}</span>
+            ) : isCnProvider(askProvider) ? (
+              <span title={CN_PROVIDERS.find((p) => p.id === askProvider)?.baseUrl}>Sent to {PROVIDERS[askProvider]}</span>
             ) : (
               <span>{status?.claude.subscription ? "Using your Claude subscription via Claude Code" : "Using Claude Code"}</span>
             )}

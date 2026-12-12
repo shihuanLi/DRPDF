@@ -39,6 +39,12 @@ contextBridge.exposeInMainWorld("folioDesktop", {
   defaultPaper: process.argv.includes("--folio-paper=A4") ? "A4" : "Letter",
   openDownload: () => ipcRenderer.invoke("folio:open-download"),
   downloadOcrModel: (code) => ipcRenderer.invoke("folio:download-ocr-model", code),
+  /** Offline dictionary (FR-05 / FR-06 / FR-34). Runs in the main process so the index stays out of the page. */
+  dictionary: {
+    lookup: (word) => ipcRenderer.invoke("folio:dictionary-lookup", word),
+    translate: (text) => ipcRenderer.invoke("folio:dictionary-translate", text),
+    status: () => ipcRenderer.invoke("folio:dictionary-status"),
+  },
   /**
    * Downloads a PDF from an http(s) link; resolves to { name, data: Uint8Array }, or null if the user said no
    * or the request was stopped with cancelFetchPdf(id).
@@ -78,6 +84,10 @@ contextBridge.exposeInMainWorld("folioDesktop", {
     geminiModels: () => ipcRenderer.invoke("folio:ai-gemini-models"),
     customEndpoint: (action, input) => ipcRenderer.invoke("folio:ai-custom-endpoint", action, input),
     customModels: () => ipcRenderer.invoke("folio:ai-custom-models"),
+    cnEndpoint: (action, provider, input) => ipcRenderer.invoke("folio:ai-cn-endpoint", action, provider, input),
+    cnModels: (provider) => ipcRenderer.invoke("folio:ai-cn-models", provider),
+    translate: (request) => ipcRenderer.invoke("folio:ai-translate", request),
+    analyze: (request) => ipcRenderer.invoke("folio:ai-analyze", request),
     ask: (request) => ipcRenderer.invoke("folio:ai-ask", request),
     cancel: (id) => ipcRenderer.invoke("folio:ai-cancel", id),
     /** Called with { id, type: "delta" | "done" | "error", text?, message?, code?, link? } for every answer. */

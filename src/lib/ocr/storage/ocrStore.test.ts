@@ -256,7 +256,7 @@ describe("language-aware recognized text", () => {
     const { openFolioDatabase, getNotes, getAiHistory, saveAiHistory, saveNotes, clearStoredData } = await import("../../../recent");
     const { saveOcrPage, getOcrPages } = await import("./ocrStore");
     const db = await openFolioDatabase();
-    expect(db.version).toBe(7);
+    expect(db.version).toBe(8); // M2 added vocabulary + sentences stores
     expect([...db.objectStoreNames]).toEqual(expect.arrayContaining(["ocr", "clearGenerations", "versions", "versionPdfs"]));
     const before = await getNotes("doc");
     expect(before.value?.note).toBe("keep");

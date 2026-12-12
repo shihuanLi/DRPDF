@@ -41,6 +41,44 @@ interface FolioDesktop {
   getAutoUpdateEnabled(): Promise<boolean>;
   setAutoUpdateEnabled(enabled: boolean): Promise<boolean>;
   ai: FolioAi;
+  /** Offline dictionary bridge (FR-05/06/34). Only present in the desktop app. */
+  dictionary: {
+    lookup(word: string): Promise<DictionaryLookup>;
+    translate(text: string): Promise<DictionaryTranslation>;
+    status(): Promise<{ ok: boolean; error: string | null; engine: string; entries: number }>;
+  };
+}
+
+interface DictionaryEntry {
+  word: string;
+  entry: string;
+  lemma: string;
+  phonetic: string;
+  definition: string;
+  translation: string;
+  pos: string;
+  collins: string;
+  oxford: string;
+  tag: string;
+  exchange: string;
+  frequency: number | null;
+  level: number | null;
+  via?: "direct" | "lemma";
+}
+
+interface DictionaryLookup {
+  ok: boolean;
+  entry: DictionaryEntry | null;
+  error: string | null;
+}
+
+interface DictionaryTranslation {
+  ok: boolean;
+  text: string;
+  glosses: { word: string; meaning: string }[];
+  translation: string;
+  engine?: string;
+  error?: string;
 }
 
 interface AgyStatus {
@@ -55,6 +93,10 @@ interface AiStatus {
   gemini: { configured: boolean };
   openrouter: { configured: boolean };
   custom: CustomEndpointStatus;
+  deepseek: CustomEndpointStatus;
+  qwen: CustomEndpointStatus;
+  kimi: CustomEndpointStatus;
+  glm: CustomEndpointStatus;
   chatgpt: { connected: boolean; email: string; name: string; welcomeSeen: boolean; encrypted: boolean };
   claude: { installed: boolean; loggedIn: boolean; version?: string; subscription?: boolean; authMethod?: string };
 }
@@ -88,11 +130,17 @@ interface FolioAi {
   geminiModels(): Promise<{ ok: boolean; models?: OpenRouterModel[]; error?: string }>;
   customEndpoint(action: "save" | "check" | "remove", input?: { baseUrl: string; key: string }): Promise<{ ok: boolean; status?: CustomEndpointStatus; error?: string }>;
   customModels(): Promise<{ ok: boolean; models?: OpenRouterModel[]; error?: string }>;
-  ask(request: { id: string; provider: "chatgpt" | "claude" | "agy" | "gemini" | "openrouter" | "custom"; model: string; document: { name: string; text: string; truncated: boolean; recognized: boolean };
+  cnEndpoint(action: "save" | "check" | "remove", provider: CnProvider, input?: { baseUrl: string; key: string }): Promise<{ ok: boolean; status?: CustomEndpointStatus; error?: string }>;
+  cnModels(provider: CnProvider): Promise<{ ok: boolean; models?: OpenRouterModel[]; error?: string }>;
+  translate(request: { provider: string; model: string; text: string }): Promise<{ ok: boolean; translation?: string; error?: string }>;
+  analyze(request: { provider: string; model: string; text: string }): Promise<{ ok: boolean; analysis?: string; error?: string }>;
+  ask(request: { id: string; provider: "chatgpt" | "claude" | "agy" | "gemini" | "openrouter" | "custom" | CnProvider; model: string; document: { name: string; text: string; truncated: boolean; recognized: boolean };
     messages: AiMessage[] }): Promise<boolean>;
   cancel(id: string): Promise<boolean>;
   onEvent(callback: (event: AiEvent) => void): () => void;
 }
+
+type CnProvider = "deepseek" | "qwen" | "kimi" | "glm";
 
 interface OpenRouterModel { id: string; name: string; contextLength: number | null }
 

@@ -38,10 +38,11 @@ function validApproval(local, baseUrl) {
  * `approvedLocal`. `resolve(url)` returns { origin, addresses, local }. `confirmLocal(url, addresses)`
  * asks the person and resolves to true if they allow it.
  */
-function createCustomEndpoint({ fetch, resolve, confirmLocal, safeStorage, file, writeAtomic }) {
+function createCustomEndpoint({ fetch, resolve, confirmLocal, safeStorage, file, writeAtomic,
+  configFile = CONFIG_FILE, label = "Custom endpoint", presetBaseUrl = "" }) {
   function config() {
     try {
-      const saved = JSON.parse(fs.readFileSync(file(CONFIG_FILE), "utf8"));
+      const saved = JSON.parse(fs.readFileSync(file(configFile), "utf8"));
       const baseUrl = endpointAddress(saved?.baseUrl);
       const local = saved?.local ?? null;
       if (!baseUrl || !validApproval(local, baseUrl)) return null;
@@ -51,13 +52,15 @@ function createCustomEndpoint({ fetch, resolve, confirmLocal, safeStorage, file,
   }
   const status = () => {
     const saved = config();
-    return saved ? { configured: true, baseUrl: saved.baseUrl, hasKey: saved.hasKey } : { configured: false, baseUrl: "", hasKey: false };
+    return saved
+      ? { configured: true, baseUrl: saved.baseUrl, hasKey: saved.hasKey }
+      : { configured: false, baseUrl: presetBaseUrl, hasKey: false };
   };
   const nameOf = (baseUrl) => new URL(baseUrl).host;
 
   async function connection() {
     const saved = config();
-    if (!saved) throw new Error("Connect a custom endpoint in Settings.");
+    if (!saved) throw new Error(`Connect ${label} in Settings.`);
     if (!saved.hasKey) return { baseUrl: saved.baseUrl, key: "", local: saved.local };
     try {
       const bytes = saved.encryptedKey === undefined ? fs.readFileSync(file(LEGACY_KEY_FILE)) : Buffer.from(saved.encryptedKey, "base64");
@@ -109,7 +112,7 @@ function createCustomEndpoint({ fetch, resolve, confirmLocal, safeStorage, file,
     status,
     check: async () => { await listModels(await connection()); },
     save: (input) => change(async () => {
-      const baseUrl = endpointAddress(input?.baseUrl);
+      const baseUrl = endpointAddress(input?.baseUrl || presetBaseUrl);
       if (!baseUrl) throw new Error("Enter the endpoint's address, such as https://api.example.com/v1.");
       const key = typeof input?.key === "string" ? input.key.trim() : "";
       if (key && !validKey(key)) throw new Error("Enter a valid API key, or leave it empty if the server doesn't need one.");
@@ -125,7 +128,7 @@ function createCustomEndpoint({ fetch, resolve, confirmLocal, safeStorage, file,
       // One atomic rename keeps the key paired with its destination even if Folio exits during the save.
       try {
         const encryptedKey = key ? (await safeStorage.encryptStringAsync(key)).toString("base64") : null;
-        writeAtomic(CONFIG_FILE, JSON.stringify({ baseUrl, encryptedKey, local }));
+        writeAtomic(configFile, JSON.stringify({ baseUrl, encryptedKey, local }));
       } catch {
         throw new Error("Couldn't save the endpoint securely. Check your system key store and try again.");
       }
@@ -133,12 +136,12 @@ function createCustomEndpoint({ fetch, resolve, confirmLocal, safeStorage, file,
       try { fs.rmSync(file(LEGACY_KEY_FILE), { force: true }); } catch {}
     }),
     remove: () => change(() => {
-      fs.rmSync(file(CONFIG_FILE), { force: true });
-      fs.rmSync(file(LEGACY_KEY_FILE), { force: true });
+      fs.rmSync(file(configFile), { force: true });
+      if (configFile === CONFIG_FILE) fs.rmSync(file(LEGACY_KEY_FILE), { force: true });
     }),
     models: async () => listModels(await connection()),
     ask: async ({ model, document, messages }, emit, signal) => {
-      if (!validModel(model)) throw new Error("Choose a model for your custom endpoint in Settings.");
+      if (!validModel(model)) throw new Error(`Choose a model for ${label} in Settings.`);
       const endpoint = await connection();
       const passage = messages.at(-1)?.context;
       if (document.truncated && !passage) throw new Error("This document exceeds Folio’s whole-document limit. Select a passage and ask again.");

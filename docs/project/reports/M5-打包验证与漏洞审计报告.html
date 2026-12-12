@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M5 · 打包验证与漏洞审计报告</title>
+<style>
+  :root { --ink:#1c1b19; --muted:#64605a; --line:#e6e2db; --bg:#faf9f6; --card:#fff; --accent:#2b5aed; --ok:#0a7f5a; --warn:#b26a00; --bad:#c0392b; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:32px 22px 60px; background:var(--bg); color:var(--ink); font:15px/1.7 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif; }
+  .wrap { max-width:920px; margin:0 auto; }
+  h1 { font-size:27px; margin:0 0 6px; letter-spacing:-.5px; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:24px; }
+  h2 { font-size:19px; margin:32px 0 12px; padding-bottom:8px; border-bottom:2px solid var(--line); }
+  h3 { font-size:15px; margin:20px 0 8px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin:12px 0; }
+  .lead { border-left:4px solid var(--accent); background:#f0f4ff; }
+  table { border-collapse:collapse; width:100%; margin:10px 0 4px; font-size:13.5px; }
+  th,td { border:1px solid var(--line); padding:9px 11px; text-align:left; vertical-align:top; }
+  th { background:#f3f1ec; font-weight:700; }
+  code { background:#f3f1ec; padding:1px 5px; border-radius:4px; font:12.5px/1.5 Consolas,Monaco,monospace; }
+  .tag { display:inline-block; padding:2px 9px; border-radius:10px; font-size:11.5px; font-weight:700; color:#fff; }
+  .t-ok { background:var(--ok); } .t-warn { background:var(--warn); } .t-bad { background:var(--bad); } .t-info { background:var(--accent); }
+  ul { margin:8px 0; padding-left:22px; } li { margin:5px 0; }
+  .num { font-variant-numeric:tabular-nums; }
+  .foot { color:var(--muted); font-size:12px; margin-top:40px; border-top:1px solid var(--line); padding-top:14px; }
+  .kv { font-size:13px; color:var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>M5 · 打包验证与漏洞审计报告</h1>
+<div class="sub">Folio PDF 精读辅助工具（M1→M4 完成版） · Windows x64 · 2026-12-12 · Electron 45.6.2 / electron-builder 26.18.0</div>
+
+<div class="card lead">
+<strong>结论先行：</strong>已成功产出两种 Windows 安装包（NSIS 安装版 + Portable 免安装版），核心可执行程序经真实启动验证 <b>9/9 通过</b>。安全审计发现 <b>1 个真实漏洞</b>——M4 导出的 CSV/TSV 存在<strong>电子表格公式注入</strong>，已<strong>修复并重新打包</strong>；其余发现均为可接受风险或不可达告警。最终全量回归 <b>308/308 单测通过</b>。
+</div>
+
+<h2>一、打包产物清单</h2>
+<div class="card">
+<table>
+<tr><th>产物</th><th>路径</th><th>大小</th><th>SHA-256</th></tr>
+<tr><td>NSIS 安装版</td><td><code>dist-package/Folio-Setup.exe</code></td><td class="num">156 MB</td><td><code>5e5794c0…0d3171e</code></td></tr>
+<tr><td>Portable 免安装版</td><td><code>dist-package/Folio-Portable.exe</code></td><td class="num">141 MB</td><td><code>b5fb6a1f…5f530</code></td></tr>
+<tr><td>免打包目录</td><td><code>…/folio-out-m5/win-unpacked/Folio.exe</code> + <code>app.asar</code></td><td class="num">250 MB + 239 MB</td><td>—</td></tr>
+</table>
+<div class="kv" style="margin-top:10px">asar 内含 1589 个文件，含完整 ECDICT 词典（<code>ecdict/data/dict.json</code>、<code>lemma.json</code>，约 127 MB），已验证词典 IPC 在打包态可用。</div>
+</div>
+
+<h3>打包过程的三个环境问题（均已解决，非项目缺陷）</h3>
+<div class="card">
+<table>
+<tr><th>问题</th><th>根因</th><th>解决</th></tr>
+<tr><td>首次 <code>npm run dist:win</code> 失败</td><td>assets 脚本要删除 209 个 pdfjs 文件，触发环境批量删除保护（阈值 50）</td><td>资源已就位，跳过 assets 钩子直接构建</td></tr>
+<tr><td>Electron 下载超时 600s</td><td>内网无法直连 GitHub Release</td><td>改用 npmmirror 镜像；后改为预解压本地 Electron 作 <code>electronDist</code></td></tr>
+<tr><td>NSIS 阶段 502 / 目录 EBUSY</td><td>代理拦截 7zip 下载；E 盘实时扫描锁定 <code>default_app.asar</code></td><td>安装 <code>7zip-bin</code> 并用 <code>ELECTRON_BUILDER_7ZIP_PATH</code> 指定；输出改到 C 盘临时区</td></tr>
+</table>
+<div class="kv" style="margin-top:10px">代码签名：无证书，electron-builder 正常跳过（个人/内部分发可接受；公开分发建议配 Authenticode 证书）。</div>
+</div>
+
+<h2>二、打包产物功能验证</h2>
+<div class="card">
+<table>
+<tr><th>验证项</th><th>结果</th><th>证据</th></tr>
+<tr><td>打包 Folio.exe 启动并开放调试端口</td><td><span class="tag t-ok">PASS</span></td><td>CDP 端口就绪，进程稳定</td></tr>
+<tr><td>渲染窗口加载 / app://folio 协议</td><td><span class="tag t-ok">PASS</span></td><td><code>url=app://folio/index.html</code>，title=<code>sample.pdf — Folio</code></td></tr>
+<tr><td>M1 词典 IPC（主进程 ecdict）</td><td><span class="tag t-ok">PASS</span></td><td>查询 kernel → <code>n. 核心, 中心, 精髓, 内核</code>，engine=ECDICT</td></tr>
+<tr><td>preload contextBridge 暴露</td><td><span class="tag t-ok">PASS</span></td><td>dictionary / ai / printing 等 24 个 API 完整</td></tr>
+<tr><td>IndexedDB 数据层（M2/M3/M4）</td><td><span class="tag t-ok">PASS</span></td><td><code>dbs=["folio"]</code></td></tr>
+<tr><td>渲染进程无未捕获异常</td><td><span class="tag t-ok">PASS</span></td><td>none</td></tr>
+<tr><td>安全 fuse: runAsNode 禁用</td><td><span class="tag t-ok">PASS</span></td><td><code>ELECTRON_RUN_AS_NODE=1</code> 下无法进入 node 模式</td></tr>
+</table>
+<div class="kv" style="margin-top:10px">验证脚本：<code>verify-packaged-app.mjs</code>（CDP 连接真实窗口，可复跑）。修复前后均 9/9。</div>
+</div>
+
+<h2>三、安全漏洞审计</h2>
+
+<h3>3.1 发现并修复的真实漏洞 <span class="tag t-bad">已修复</span></h3>
+<div class="card">
+<p><strong>CSV / TSV 公式注入（Spreadsheet Formula Injection，CWE-1236）</strong></p>
+<ul>
+<li><b>位置：</b><code>src/exportData.ts</code> 的 <code>escapeField</code>（M4 生词/句库/Anki 导出）</li>
+<li><b>成因：</b>导出的 <code>word / meaning / context / sourceText</code> 等字段来自 PDF 与词典等外部内容。原文未对以 <code>= + - @ Tab CR</code> 开头的单元格做任何处理，用 Excel/WPS 打开 CSV 时会被当作公式执行，可导致数据外泄或触发恶意命令。</li>
+<li><b>影响：</b>用户打开自己导出的学习数据文件即可能中招；属真实的客户端侧注入面。</li>
+<li><b>修复：</b>导出时对危险首字符前置 <code>'</code>（OWASP 标准做法）；导入时对称还原（仅当 <code>'</code> 后紧跟危险字符才去掉，避免误伤词典中真实存在的 <code>'hood</code> 这类词）。底层 <code>encodeDelimited</code> 默认不启用，仅三个导出入口开启。</li>
+<li><b>验证：</b>新增 6 个单测（危险字符前缀、开关默认关闭、roundtrip 无损、不误伤 <code>'hood</code>、恶意释义往返、句库/Anki 导出）；已<strong>重新打包</strong>，哈希已更新。</li>
+</ul>
+</div>
+
+<h3>3.2 依赖告警（不可达 / 可接受）</h3>
+<div class="card">
+<table>
+<tr><th>告警</th><th>评级</th><th>可达性分析</th><th>处置</th></tr>
+<tr><td><code>csv-parse@5.6.0</code> 原型污染（GHSA-8cw4-87c7-c6xx，CWE-1321）经 ecdict 引入</td><td><span class="tag t-warn">moderate</span></td><td><b>不可达。</b>运行时 <code>ecdict/dist/lib/index.js</code> 只 <code>JSON.parse</code> 本地固定的 dict.json；<code>csv-parse</code> 仅在构建期解析器 <code>utils/parser.js</code> 使用，主入口不引用。且 M4 的 CSV 导入是自研纯函数，不经该库。</td><td>无需改动；强行降级 ecdict 反而引入更大兼容风险</td></tr>
+<tr><td>npm audit：13 moderate（electron-builder / app-builder-lib / minimatch / glob / dmg-builder 等）</td><td><span class="tag t-warn">moderate</span></td><td>全部位于<b>构建期</b>依赖链，不进入运行时 asar；<b>0 high / 0 critical</b>。</td><td>接受；随上游版本升级自然消解</td></tr>
+</table>
+</div>
+
+<h3>3.3 已确认到位的安全护栏</h3>
+<div class="card">
+<table>
+<tr><th>机制</th><th>状态</th><th>说明</th></tr>
+<tr><td>Electron Fuses</td><td><span class="tag t-ok">全部按配置烧录</span></td><td>runAsNode / nodeOptions / nodeCliInspect / fileProtocolExtraPrivileges = 禁用；asarIntegrity / onlyLoadAppFromAsar = 启用</td></tr>
+<tr><td>BrowserWindow</td><td><span class="tag t-ok">安全</span></td><td><code>contextIsolation:true</code>、<code>sandbox:true</code>；未关闭 webSecurity，未开启 nodeIntegration/webviewTag</td></tr>
+<tr><td>CSP</td><td><span class="tag t-ok">严格</span></td><td><code>default-src 'self'</code>、<code>base-uri 'none'</code>、<code>form-action 'none'</code>、connect-src 仅 self/data/blob</td></tr>
+<tr><td>IPC 信任边界</td><td><span class="tag t-ok">到位</span></td><td>所有 handler 经 <code>isTrustedSender</code> 校验 sender 与 app:// 来源</td></tr>
+<tr><td>导航 / 外链</td><td><span class="tag t-ok">到位</span></td><td><code>setWindowOpenHandler</code> 拒绝应用内新窗并转外部浏览器；<code>will-navigate</code> 仅放行 app://；外链弹确认框；本地/内网地址需用户确认（SSRF 防护）</td></tr>
+<tr><td>文件读取</td><td><span class="tag t-ok">到位</span></td><td><code>lstat</code>+<code>O_NOFOLLOW</code>+dev/ino 比对防 TOCTOU；300MB 大小上限；路径 realpath 校验</td></tr>
+<tr><td>asar 完整性</td><td><span class="tag t-ok">启用</span></td><td>嵌入 integrity 校验资源，配合 onlyLoadAppFromAsar 防止 asar 被替换</td></tr>
+<tr><td>Folio 自带安全测试</td><td><span class="tag t-ok">8/8</span></td><td><code>npm run test:reader-security</code> 全通过（文档迁移、导入上限、提示词注入、TLS 客户端证书等）</td></tr>
+</table>
+</div>
+
+<h3>3.4 剩余可接受风险 / 已知边界</h3>
+<div class="card">
+<ul>
+<li><b>未代码签名：</b>无 Authenticode 证书，Windows 可能提示"未知发布者"。内部分发可接受；公开分发建议购签并配置。</li>
+<li><b>自动更新指向 GitHub Releases：</b>内网环境无法访问，更新检查会失败但不影响离线核心功能。</li>
+<li><b>句翻译仍是逐词释义：</b>M4 KNOWN LIMIT，非安全问题。</li>
+<li><b>个人发布建议：</b>公开分发前追加第三方渗透/杀软扫描（VirusTotal 等）；本报告为静态审计 + 运行时验证，非渗透测试。</li>
+</ul>
+</div>
+
+<h2>四、最终回归</h2>
+<div class="card">
+<table>
+<tr><th>项</th><th>结果</th></tr>
+<tr><td>tsc --noEmit</td><td><span class="tag t-ok">干净</span></td></tr>
+<tr><td>全量单测（23 文件）</td><td><span class="tag t-ok">308/308</span>（原 302 + 注入防护 6）</td></tr>
+<tr><td>vite build / electron-builder</td><td><span class="tag t-ok">通过</span></td></tr>
+<tr><td>打包应用验证</td><td><span class="tag t-ok">9/9</span></td></tr>
+<tr><td>M4 浏览器验收 / 页内自测</td><td><span class="tag t-ok">9/9 · 8/8</span>（验证页已随修复重新生成）</td></tr>
+<tr><td>reader-security 套件</td><td><span class="tag t-ok">8/8</span></td></tr>
+</table>
+</div>
+
+<div class="foot">报告生成：2026-12-12 · 工作目录 E:\AI\workbuddy\APP-PDF · 复跑命令见正文各验证脚本 · 交付物：dist-package/Folio-Setup.exe、dist-package/Folio-Portable.exe</div>
+
+</div>
+</body>
+</html>

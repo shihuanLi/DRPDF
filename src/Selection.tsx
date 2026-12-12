@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { useT } from "./i18n";
 import { keys } from "./platform";
 import { copyText } from "./clipboard";
 import type { PDFDocumentProxy } from "./pdf";
@@ -82,19 +83,27 @@ interface PopoverProps {
   stageWidth: number;
   colors: { name: string; hex: string }[];
   current: string;
+  /** M8: underline palette, independent from the highlight colors. */
+  underlineColors?: { name: string; hex: string }[];
+  underlineCurrent?: string;
   /** Highlights the selection in a color, with the note typed so far (may be empty). */
   onHighlight: (hex: string, note: string) => void;
   onAsk: () => void;
+  /** Offline sentence translation (FR-06). */
+  onTranslate: () => void;
+  /** FR-12: underline the selection (with the note typed so far). */
+  onUnderline: (hex: string, note: string) => void;
   /** The note field took focus (which clears the page selection): keep the popover open. */
   onPin: () => void;
   onDismiss: () => void;
 }
 
 /** Shown as soon as text is selected: one-click colors, plus a note field that's ready to type in. */
-export function SelectionPopover({ info, stageWidth, colors, current, onHighlight, onAsk, onPin, onDismiss }: PopoverProps) {
+export function SelectionPopover({ info, stageWidth, colors, current, underlineColors, underlineCurrent, onHighlight, onAsk, onTranslate, onUnderline, onPin, onDismiss }: PopoverProps) {
+  const t = useT();
   const [copy, setCopy] = useState<"idle" | "done" | "failed">("idle");
   const [note, setNote] = useState("");
-  const width = 30 * colors.length + 210;
+  const width = 30 * colors.length + 320;
   return (
     <div
       className="selection-popover"
@@ -116,6 +125,12 @@ export function SelectionPopover({ info, stageWidth, colors, current, onHighligh
           />
         ))}
         <span className="divider" />
+        <button className="pop-btn" onClick={onTranslate} title="Offline translation of this passage">
+          <Icon name="book" size={15} /> 译
+        </button>
+        <button className="pop-btn" onClick={() => onUnderline(underlineCurrent ?? current, note.trim())} title={t("Underline the selection in its own color")}>
+          <Icon name="underline" size={15} /> {t("Underline")}
+        </button>
         <button className="pop-btn" onClick={onAsk} title="Ask AI about this passage">
           <Icon name="sparkle" size={15} /> Ask AI
         </button>

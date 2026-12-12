@@ -33,6 +33,8 @@ interface Editor {
   __folioGeneration?: number;
   __folioText?: string;
   __folioShape?: Mark["shape"];
+  /** M2 FR-12: rendered as an underline instead of a filled highlight. */
+  __folioUnderline?: boolean;
 }
 interface EditorLayer {
   div: HTMLElement;
@@ -85,6 +87,8 @@ export class MarkupController {
   #listener: (state: MarkupState) => void;
   /** True while Folio itself switches pdf.js modes for a one-click highlight. */
   quickHighlighting = false;
+  /** M8: while true, freshly created highlight editors are saved as underlines (standalone Underline tool). */
+  forceUnderline = false;
 
   constructor(bus: EventBus, viewer: PDFViewer, listener: (state: MarkupState) => void) {
     this.#bus = bus;
@@ -238,7 +242,11 @@ export class MarkupController {
         }
         editor.__folioMark = mark.id;
         editor.__folioGeneration = this.#storageGeneration;
-        if (mark.type === "highlight") editor.__folioText = mark.text;
+        if (mark.type === "underline") {
+          editor.__folioUnderline = true;
+          editor.div?.classList.add("folio-underline");
+        }
+        if (mark.type === "highlight" || mark.type === "underline") editor.__folioText = mark.text;
         editor.__folioShape = mark.shape;
         if (textBox) editor.isClone = true;
         layer.add(editor);
@@ -338,13 +346,21 @@ export class MarkupController {
       let data: Record<string, unknown> | null = null;
       try { data = editor.serialize(false); } catch { data = null; }
       if (!data) continue;
+      const isNew = !editor.__folioMark;
       if (!editor.__folioMark) {
         editor.__folioMark = newId();
         fresh.push(editor.__folioMark);
         if (data.quadPoints) editor.__folioText = this.#selectionText;
       }
       const previous = this.#known.get(editor.__folioMark);
-      const type = SAVED_TYPES[editor.constructor._type!];
+      const pdfType = SAVED_TYPES[editor.constructor._type!];
+      // A quick underline is a pdf.js highlight editor with a Folio-only style flag; keep the
+      // logical type across re-syncs instead of letting pdf.js turn it back into a highlight.
+      // M8: the standalone Underline tool marks every fresh highlight created while active.
+      const type = previous?.type === "underline" || editor.__folioUnderline
+        || (this.forceUnderline && isNew && pdfType === "highlight") ? "underline" : pdfType;
+      editor.__folioUnderline = type === "underline";
+      editor.div?.classList.toggle("folio-underline", type === "underline");
       const comment = editor.comment;
       const text = type === "highlight" ? previous?.text || editor.__folioText || ""
         : type === "freetext" ? String(data.value ?? "") : "";
@@ -471,6 +487,24 @@ export class MarkupController {
     }
   }
 
+  /**
+   * FR-12: create an underline. pdf.js has no UNDERLINE editor type, so we create a highlight
+   * editor and mark it as an underline before the first sync records its type. The CSS class
+   * turns the fill into a bottom border; the saved record keeps `type: "underline"`.
+   */
+  async underlineSelection(color: string): Promise<string | null> {
+    const before = new Set(this.#liveEditors().map((e) => e.id));
+    const id = await this.highlightSelection(color);
+    if (!id) return null;
+    const editor = [...this.#liveEditors()].find((e) => !before.has(e.id) && e.__folioMark === id);
+    if (editor) {
+      editor.__folioUnderline = true;
+      editor.div?.classList.add("folio-underline");
+      this.sync();
+    }
+    return id;
+  }
+
   #editorFor(markId: string) {
     return this.#liveEditors().find((e) => e.__folioMark === markId);
   }
@@ -503,6 +537,29 @@ export class MarkupController {
             top: Math.min(...hits.map((r) => r.top)), bottom: Math.max(...hits.map((r) => r.bottom)),
           },
         };
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Any mark under a screen point, not just highlights. Highlights/underlines reuse the
+   * precise quad test above; ink, free text and shapes fall back to the editor's DOM box.
+   * Used by the eraser tool so one click removes exactly the mark that was clicked.
+   */
+  markAtAny(clientX: number, clientY: number): { id: string; type: Mark["type"] } | null {
+    const highlight = this.markAt(clientX, clientY);
+    if (highlight) {
+      const mark = this.#known.get(highlight.id);
+      return { id: highlight.id, type: mark?.type ?? "highlight" };
+    }
+    for (const editor of this.#liveEditors()) {
+      if (editor.constructor._type === "highlight" || !editor.__folioMark) continue;
+      const box = editor.div?.getBoundingClientRect();
+      if (!box) continue;
+      if (clientX >= box.left - 2 && clientX <= box.right + 2 && clientY >= box.top - 2 && clientY <= box.bottom + 2) {
+        const mark = this.#known.get(editor.__folioMark);
+        return { id: editor.__folioMark, type: mark?.type ?? (editor.constructor._type === "ink" ? "ink" : "freetext") };
       }
     }
     return null;

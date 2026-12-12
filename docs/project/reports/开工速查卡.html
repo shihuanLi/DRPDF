@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>开工速查卡 — 英文 PDF 精读辅助工具</title>
+<style>
+  :root{
+    --bg:#f7f8fa; --paper:#ffffff; --ink:#1f2329; --sub:#646a73; --line:#e5e6eb;
+    --brand:#2b5aed; --brand-soft:#eef2ff; --amber:#b26a00; --amber-soft:#fff7e6;
+    --green:#0a7f5a; --green-soft:#eafaf4; --red:#c0392b; --red-soft:#fdecea;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    font-size:15px;line-height:1.7;}
+  .wrap{max-width:960px;margin:0 auto;padding:32px 28px 64px;}
+  header.hero{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:26px 30px;margin-bottom:20px;}
+  header.hero h1{margin:0 0 6px;font-size:26px;letter-spacing:-.3px;}
+  header.hero .sub{color:var(--sub);font-size:14px;}
+  header.hero .stamp{margin-top:14px;display:inline-block;background:var(--green-soft);color:var(--green);border-radius:6px;padding:3px 10px;font-size:12px;font-weight:600;}
+  section{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 26px;margin-bottom:16px;}
+  section h2{margin:0 0 12px;font-size:18px;padding-bottom:9px;border-bottom:2px solid var(--brand);display:inline-block;}
+  code{font-family:var(--mono);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:13px;}
+  pre{background:#1f2329;color:#e8e8e8;border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.6;margin:10px 0;}
+  pre code{background:none;border:none;color:inherit;padding:0;font-size:13px;}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14px;}
+  th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top;}
+  th{background:var(--bg);font-weight:600;}
+  tr:nth-child(even) td{background:#fcfcfd;}
+  a{color:var(--brand);text-decoration:none;}
+  a:hover{text-decoration:underline;}
+  .tag{display:inline-block;border-radius:6px;padding:1px 9px;font-size:12px;font-weight:600;white-space:nowrap;}
+  .g{background:var(--green-soft);color:var(--green);}
+  .a{background:var(--amber-soft);color:var(--amber);}
+  .r{background:var(--red-soft);color:var(--red);}
+  .note{background:var(--brand-soft);border-left:3px solid var(--brand);border-radius:6px;padding:10px 14px;margin:10px 0;font-size:14px;}
+  .warn{background:var(--amber-soft);border-left:3px solid var(--amber);border-radius:6px;padding:10px 14px;margin:10px 0;font-size:14px;}
+  ol.steps{counter-reset:s;list-style:none;padding:0;margin:6px 0;}
+  ol.steps li{position:relative;padding:8px 0 8px 40px;border-bottom:1px dashed var(--line);}
+  ol.steps li:last-child{border-bottom:none;}
+  ol.steps li::before{counter-increment:s;content:counter(s);position:absolute;left:0;top:8px;
+    width:26px;height:26px;border-radius:50%;background:var(--brand);color:#fff;
+    font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;}
+  ol.steps b{color:var(--brand);}
+  .small{color:var(--sub);font-size:13px;}
+  footer{text-align:center;color:var(--sub);font-size:12px;padding:20px 0;}
+  @media print{body{background:#fff;} .wrap{max-width:none;} section,header.hero{border:none;box-shadow:none;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="hero">
+  <h1>开工速查卡</h1>
+  <div class="sub">英文 PDF 精读辅助工具 · 配合《功能需求开发手册 V2.5》使用 · 个人电脑开发随身携带</div>
+  <div class="stamp">基座 Folio（MIT）· 全程可闭源 · 完整规格见手册</div>
+</header>
+
+<section>
+  <h2>① 带走什么</h2>
+  <table>
+    <tr><th>文件</th><th>作用</th><th>必备</th></tr>
+    <tr><td><code>功能需求开发手册.html</code></td><td>完整规格（需求 1-12、开发设计 13-21、Folio 改造 22、算法 23、云端 24、闭源基座 25）</td><td><span class="tag g">必备</span></td></tr>
+    <tr><td><code>开工速查卡.html</code>（本文件）</td><td>一页纸执行清单，随手查步骤与坑</td><td><span class="tag a">建议</span></td></tr>
+  </table>
+  <div class="note">两个 HTML 均<strong>自包含、零外部依赖</strong>，拷到 U 盘 / 网盘 / 微信传输后在个人电脑双击即用，公司加密环境不影响。手册内所有章节链接在本机同样可跳转。</div>
+</section>
+
+<section>
+  <h2>② 环境准备（个人电脑，一次性）</h2>
+  <pre><code># 1) 安装 Node.js（建议 LTS 20+）与 Git — 官网下载安装器即可
+node -v        # 验证
+git --version
+
+# 2) fork 或 clone Folio（MIT）到本地
+git clone https://github.com/Forward-Future/folio.git
+cd folio
+
+# 3) 安装依赖并启动桌面版
+npm install
+npm run dev</code></pre>
+  <div class="warn"><b>锁版本：</b>Folio 是 2026-10 发布的新项目，建议 clone 后立即打 tag 或记录 commit hash，避免上游变动带来冲突。详见手册 <a href="功能需求开发手册.html#s25">第 25 章</a>。</div>
+</section>
+
+<section>
+  <h2>③ 执行顺序 S0 → S6</h2>
+  <ol class="steps">
+    <li><b>S0 跑起来：</b>导入一份英文 PDF，验证渲染 / 高亮 / 检索 / 内置 OCR 是否符合预期。<span class="small">（手册 <a href="功能需求开发手册.html#s22">第 22 章</a>）</span></li>
+    <li><b>S1 定位改造点：</b>找到标注层、选区、笔记面板等文件，列「FR → 文件」对照表。</li>
+    <li><b>S2 离线词典：</b>接 ECDICT（SQLite 词库，直接接，无需转 MDX），验证断网单击出释义。</li>
+    <li><b>S3 生词本 + FSRS：</b>建 <code>vocabulary</code> 表（<a href="功能需求开发手册.html#s14">14.2</a>）+ FSRS-6 算法（<a href="功能需求开发手册.html#s23">23</a>）+ 复习视图。<span class="tag r">核心工作量</span></li>
+    <li><b>S4 句库 + 回溯：</b>句子表、关联生词、基于 bbox 跳回原文（<a href="功能需求开发手册.html#s15">15.2</a>）。</li>
+    <li><b>S5 校准与品牌化：</b>单击取词阈值（<code>&lt;250ms 且 &lt;4px</code>）、改名、确认叠加层不改源文件、配置自有 Releases 发布通道打通自动更新（<a href="功能需求开发手册.html#s26">第 26 章</a>）。</li>
+    <li><b>S6 按需上云：</b>仅在自用 + 身边人反馈良好后，再评估轻量服务器与账号同步（<a href="功能需求开发手册.html#s24">第 24 章</a>）。</li>
+  </ol>
+</section>
+
+<section>
+  <h2>④ 已冻结的关键决策（不要再反复权衡）</h2>
+  <table>
+    <tr><th>决策项</th><th>结论</th></tr>
+    <tr><td>基座 / 协议</td><td>Folio · MIT · 自用/赠友/商业化<b>全程可闭源</b>（已弃用 AGPL 的 Koodo）</td></tr>
+    <tr><td>点词手势</td><td><b>单击</b>出词卡；拖选为划句，按位移阈值消歧</td></tr>
+    <tr><td>标注方式</td><td>叠加层，<b>不改源 PDF</b>；验收校验源文件 MD5 未变</td></tr>
+    <tr><td>翻译 / 词典</td><td>离线优先，ECDICT；引擎接口可替换</td></tr>
+    <tr><td>OCR</td><td>Folio <b>已内置</b> Automatic OCR，直接用，不要重造</td></tr>
+    <tr><td>SRS 算法</td><td><b>FSRS-6</b>（非 SM-2）；目标保留率 0.9，设好后别频繁调参</td></tr>
+    <tr><td>版本自动更新</td><td><b>Folio 已内置 electron-updater</b>；只需把 Releases 换成自己的（<a href="功能需求开发手册.html#s26">第 26 章</a>）</td></tr>
+    <tr><td>首发形态</td><td>桌面客户端为主，Web / 云端后置</td></tr>
+    <tr><td>服务器</td><td>M5 阶段再买，别为未验证产品提前付费；<b>自动更新走 GitHub Releases，不依赖服务器</b></td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>⑤ 验收要点</h2>
+  <p>每完成一步，对照手册 <a href="功能需求开发手册.html#s20">第 20 章验收测试矩阵（T-01~T-15）</a>。高频必查：</p>
+  <table>
+    <tr><th>检查</th><th>通过标准</th></tr>
+    <tr><td>源文件完整</td><td>标注前后 PDF 的 MD5 一致</td></tr>
+    <tr><td>离线可用</td><td>断网仍能点词出释义、划句翻译</td></tr>
+    <tr><td>手势消歧</td><td>单击不弹划句面板；拖选不弹词卡</td></tr>
+    <tr><td>句库回溯</td><td>点击句库条目能跳回原文对应位置</td></tr>
+    <tr><td>SRS 调度</td><td>复习日期随难度/稳定性正确演进（FSRS）</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>⑥ 常见坑</h2>
+  <div class="warn">
+    <b>1. 别回头碰 AGPL。</b>Koodo Reader 路线已废弃——即使是免费发给身边人也触发开源义务。当前 Folio（MIT）无此问题。<br>
+    <b>2. .js 偏好 vs TSX 现实。</b>Folio 是 TS 项目，新增文件可用 <code>.js</code>，改核心组件建议随项目用 <code>.tsx</code>，强行全程 .js 会增加构建风险（手册 <a href="功能需求开发手册.html#s22">第 22 章</a>）。<br>
+    <b>3. FSRS 有适应期。</b>切换初期约 4~6 周预测才趋稳，别因头几次偏差就调参数。<br>
+    <b>4. OCR 已内置。</b>官方 README 明确有 Automatic OCR，第三方"Folio 不做 OCR"的说法已过时。<br>
+    <b>5. 需求编号别改。</b>现为 41 条 FR（新增 FR-41 自动更新），与验收矩阵一一对应，改动前先更新手册。<br>
+    <b>6. 自动更新别另造轮子。</b>Folio 自带 electron-updater，只需改 package.json 的 publish 指向自己 Releases；macOS 未签名时是"仅通知"模式，别误判为失效。
+  </div>
+</section>
+
+<footer>开工速查卡 · 配合《功能需求开发手册 V2.5》· 编制于 2026-12-11 · 离线自包含，可随手册携带</footer>
+
+</div>
+</body>
+</html>

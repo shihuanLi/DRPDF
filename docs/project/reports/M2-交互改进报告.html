@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M2 交互改进报告 — 手势消歧重构 + 划线收藏一步到位</title>
+<style>
+  :root{--bg:#f7f8fa;--paper:#fff;--ink:#1f2329;--sub:#646a73;--line:#e5e6eb;--brand:#2b5aed;--green:#0a7f5a;--green-soft:#eafaf4;--amber:#b26a00;--amber-soft:#fff7e6;--red:#c0392b;--red-soft:#fdecea;--purple:#7a3fd0;--purple-soft:#f3ecff;--mono:"SFMono-Regular",Consolas,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.75}
+  .wrap{max-width:1020px;margin:0 auto;padding:28px 24px 64px}
+  header{background:linear-gradient(135deg,#2b5aed,#7a3fd0);color:#fff;border-radius:16px;padding:26px 30px;margin-bottom:18px}
+  header h1{margin:0 0 6px;font-size:24px}.sub{opacity:.92;font-size:13px}
+  .stamp{display:inline-block;background:rgba(255,255,255,.18);border-radius:20px;padding:3px 12px;font-size:11.5px;margin-top:12px}
+  section{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 24px;margin-bottom:16px}
+  h2{font-size:17px;margin:0 0 12px;padding-bottom:8px;border-bottom:3px solid var(--brand);display:inline-block}
+  h3{font-size:14px;color:var(--brand);margin:16px 0 6px}
+  code{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .tag{display:inline-block;border-radius:5px;padding:2px 9px;font-size:11px;font-weight:600}
+  .ok{background:var(--green-soft);color:var(--green)}.no{background:var(--red-soft);color:var(--red)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--bg)}
+  .callout{border-left:4px solid var(--red);background:var(--red-soft);padding:10px 14px;border-radius:0 8px 8px 0;font-size:13px;margin:10px 0}
+  .callout.g{border-color:var(--green);background:var(--green-soft)}
+  .callout.p{border-color:var(--purple);background:var(--purple-soft)}
+  .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}
+  .kpi div{border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center}
+  .kpi .n{font-size:23px;font-weight:800;color:var(--brand)}.kpi .l{font-size:11px;color:var(--sub)}
+  footer{text-align:center;color:var(--sub);font-size:12px;padding:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>M2 交互改进报告</h1>
+  <div class="sub">英文 PDF 精读辅助工具 · 回应三个用户反馈：画线收藏体验 / 拖拽误触发 / 更好的方法</div>
+  <div class="stamp">✅ 手势消歧重构：从「猜手势」到「看选区」 · 划线收藏一步到位</div>
+</header>
+
+<section>
+  <h2>① 反馈与根因</h2>
+  <table>
+    <tr><th>你的反馈</th><th>根因</th></tr>
+    <tr><td>拖拽容易误触发单词查询</td><td>取词用 <code>dt&lt;250ms 且 dist&lt;4px</code> 猜单击 vs 拖拽——拖出又拖回时位移归零，被误判成单击</td></tr>
+    <tr><td>画线/收藏体验不好</td><td>浮层同时有「译」「下划线」，划句卡里还有「存句库」，三个动作关系不清；且存句库其实已自动划线，但文案没体现，用户以为要分别点</td></tr>
+    <tr><td>有没有更好方法</td><td>有——用浏览器算好的选区状态做判定，取消魔法数字；收藏做成一步到位</td></tr>
+  </table>
+  <div class="callout"><b>实测复现（旧方案）</b>：拖出又拖回 → 误弹单词卡；按下停顿 500ms 再拖 / 极慢拖 30 步 → 明明选中 42 字符却一张卡都不出。<code>useWordLookup</code> 的时间位移阈值与 <code>useTextSelection</code> 的选区真值两套逻辑打架。</div>
+</section>
+
+<section>
+  <h2>② 更好的方法：选区是真值</h2>
+  <p>核心洞察：<b>浏览器已经替我们完成了消歧</b>——拖选产生非折叠选区，单击保持选区折叠。读 <code>getSelection()</code> 这个标准答案，不再猜鼠标怎么动。</p>
+  <table>
+    <tr><th>判定</th><th>旧（双阈值）</th><th>新（选区真值）</th></tr>
+    <tr><td>单击取词</td><td>dt&lt;250ms 且 dist&lt;4px</td><td>选区折叠</td></tr>
+    <tr><td>划句</td><td>否则</td><td>选区非空（或按压中曾非空）</td></tr>
+    <tr><td>慢拖 / 停顿拖</td><td><span class="tag no">漏判</span></td><td><span class="tag ok">天然正确</span></td></tr>
+    <tr><td>拖出又拖回</td><td><span class="tag no">误出词卡</span></td><td><span class="tag ok">正确识别为拖拽</span></td></tr>
+  </table>
+  <div class="callout p"><b>一个盲区的补法</b>：拖出又拖回时，最终选区是空的（折叠），纯看最终选区会误判成单击。加一个 <code>hadSelection</code> 标志——用 <code>selectionchange</code> 监听记录"这次按压过程中选区是否曾非空"，曾非空即判为拖拽。覆盖完整。</div>
+</section>
+
+<section>
+  <h2>③ 划线收藏：一步到位</h2>
+  <p>确认你要的是「选区下划线标注」+「一步到位」后，把划句卡改成一个主按钮：</p>
+  <div class="callout g"><b>「存句库并划线」</b>（高亮主按钮）——点一次同时完成：① 离线逐词译文 ② 存入句库 ③ 给这段加下划线标注 ④ 关联 markId（之后点句库可跳回并高亮）。保存后按钮变「已存入 · 已划线」。</div>
+  <ul>
+    <li>浮层独立按钮改名为「仅划线」，并加说明："想同时收藏请用译卡片里的存句库并划线"，消除两个按钮的关系困惑。</li>
+    <li>桌面端 <code>saveSentence</code> 本就自动下划线 + 关联 markId（M2 已实现），这轮把文案和视觉对齐，让"一步到位"看得见。</li>
+    <li>验证页同步：主按钮一步到位，「仅划线」只加下划线不动句库——两者行为分离，实测通过。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>④ 验证结果（全部可复跑）</h2>
+  <div class="kpi">
+    <div><div class="n">6/6</div><div class="l">手势专项测试</div></div>
+    <div><div class="n">12/12</div><div class="l">浏览器闭环测试</div></div>
+    <div><div class="n">274</div><div class="l">单元测试通过</div></div>
+    <div><div class="n">✓</div><div class="l">tsc + build</div></div>
+  </div>
+  <table>
+    <tr><th>测试</th><th>预期</th><th>结果</th></tr>
+    <tr><td>A 正常拖选</td><td>划句卡</td><td><span class="tag ok">通过</span></td></tr>
+    <tr><td>B 停顿后拖（旧漏判）</td><td>划句卡</td><td><span class="tag ok">通过</span></td></tr>
+    <tr><td>C 拖出又拖回（旧误出词卡）</td><td>不出词卡</td><td><span class="tag ok">通过</span></td></tr>
+    <tr><td>D 极慢拖（旧漏判）</td><td>划句卡</td><td><span class="tag ok">通过</span></td></tr>
+    <tr><td>E 单击取词</td><td>词卡</td><td><span class="tag ok">通过</span></td></tr>
+    <tr><td>F 拖选后单击别处</td><td>词卡（选区自动折叠）</td><td><span class="tag ok">通过</span></td></tr>
+    <tr><td>一步到位存句库并划线</td><td>句+1、下划线+1</td><td><span class="tag ok">通过</span></td></tr>
+    <tr><td>仅划线不动句库</td><td>下划线+1、句不变</td><td><span class="tag ok">通过</span></td></tr>
+  </table>
+  <p class="sub">脚本：<code>verify-gesture-test.mjs</code>（每场景独立重载，避免选区串扰）、<code>verify-m2-browser.mjs</code>（12 例）、<code>npm test</code>（274）。</p>
+</section>
+
+<section>
+  <h2>⑤ 改动位置与边界</h2>
+  <table>
+    <tr><th>改动</th><th>文件</th></tr>
+    <tr><td>选区真值消歧 + hadSelection 补盲</td><td><code>folio/src/useWordLookup.ts</code></td></tr>
+    <tr><td>存句库并划线主按钮 + 文案</td><td><code>folio/src/WordCard.tsx</code></td></tr>
+    <tr><td>浮层「仅划线」说明</td><td><code>folio/src/Selection.tsx</code></td></tr>
+    <tr><td>主按钮高亮样式</td><td><code>folio/src/reading-tools.css</code></td></tr>
+    <tr><td>验证页同步（手势+一步到位）</td><td><code>build-verify-m2.js</code> → <code>verify-m2.html</code></td></tr>
+  </table>
+  <div class="callout"><b>边界</b>：划句译文仍是逐词释义（非完整翻译），界面已标注；"拖出又拖回"最终无选中文本，因此不出划句卡（无内容可译），但也不会误弹词卡——这是正确行为。</div>
+  <div class="callout g"><b>结论</b>：三个反馈全部落地——误触发修了、画线收藏一步到位、判定逻辑从魔法数字换成浏览器选区真值。现在 <code>verify-m2.html</code> 里可以亲自试：慢拖、拖一下又回来、单击，行为都对了。</div>
+</section>
+
+<footer>M2 交互改进报告 · 2026-12-12</footer>
+</div>
+</body>
+</html>

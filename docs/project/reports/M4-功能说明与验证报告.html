@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M4 功能说明与验证报告 — 导入导出 · Anki · JSON 备份</title>
+<style>
+  :root{--bg:#f7f8fa;--paper:#fff;--ink:#1f2329;--sub:#646a73;--line:#e5e6eb;--brand:#2b5aed;--green:#0a7f5a;--green-soft:#eafaf4;--amber:#b26a00;--amber-soft:#fff7e6;--red:#c0392b;--red-soft:#fdecea;--purple:#7a3fd0;--purple-soft:#f3ecff;--mono:"SFMono-Regular",Consolas,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.75}
+  .wrap{max-width:1040px;margin:0 auto;padding:28px 24px 64px}
+  header{background:linear-gradient(135deg,#2b5aed,#0a7f5a);color:#fff;border-radius:16px;padding:26px 30px;margin-bottom:18px}
+  header h1{margin:0 0 6px;font-size:24px}.sub{opacity:.92;font-size:13px}
+  .stamp{display:inline-block;background:rgba(255,255,255,.18);border-radius:20px;padding:3px 12px;font-size:11.5px;margin-top:12px}
+  section{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 24px;margin-bottom:16px}
+  h2{font-size:17px;margin:0 0 12px;padding-bottom:8px;border-bottom:3px solid var(--brand);display:inline-block}
+  h3{font-size:14px;color:var(--brand);margin:16px 0 6px}
+  p{margin:8px 0}
+  code{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .tag{display:inline-block;border-radius:5px;padding:2px 9px;font-size:11px;font-weight:600}
+  .ok{background:var(--green-soft);color:var(--green)}.no{background:var(--red-soft);color:var(--red)}.p{background:var(--purple-soft);color:var(--purple)}.w{background:var(--amber-soft);color:var(--amber)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--bg)}
+  .callout{border-left:4px solid var(--brand);background:var(--brand-soft,#eef2ff);padding:10px 14px;border-radius:0 8px 8px 0;font-size:13px;margin:10px 0}
+  .callout.g{border-color:var(--green);background:var(--green-soft)}
+  .callout.a{border-color:var(--amber);background:var(--amber-soft)}
+  .callout.r{border-color:var(--red);background:var(--red-soft)}
+  .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}
+  .kpi div{border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center}
+  .kpi .n{font-size:22px;font-weight:800;color:var(--brand)}.kpi .l{font-size:11px;color:var(--sub)}
+  footer{text-align:center;color:var(--sub);font-size:12px;padding:18px}
+  .file{font-family:var(--mono);font-size:11.5px;color:var(--brand)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>M4 功能说明与验证报告</h1>
+  <div class="sub">英文 PDF 精读辅助工具 · FR-16/21/31「导入导出 + Anki + JSON 备份恢复」闭环</div>
+  <div class="stamp">✅ 桌面端同源代码 · CSV/Anki/JSON 三格式 · 全量回归通过 · 体验截图走查</div>
+</header>
+
+<section>
+  <h2>结论先行</h2>
+  <div class="callout g"><b>M4 的实质自研核心已落地：</b>把积累的生词与句库从"数据孤岛"变成可进可出的开放资产——生词本一键导出 CSV（全字段）与 Anki 卡片（TSV），支持从外部词表 CSV 导入并自动去重；句库导出 CSV；设置里新增"备份 → 清空 → 恢复"JSON 全量闭环（T-14）。所有格式逻辑集中在纯函数模块，验证页内联桌面端编译后的同源代码，零算法偏差。<b>全部功能通过可复跑测试，客户体验已截图走查。</b></div>
+  <div class="kpi">
+    <div><div class="n">302</div><div class="l">单元测试通过</div></div>
+    <div><div class="n">9/9</div><div class="l">M4 浏览器验收</div></div>
+    <div><div class="n">8/8</div><div class="l">页内自验收</div></div>
+    <div><div class="n">✓</div><div class="l">tsc + build</div></div>
+  </div>
+</section>
+
+<section>
+  <h2>切片决策：M4 做什么、不做什么</h2>
+  <p>手册第 11 章定义 M4 为"多色高亮、导出 Anki/CSV、多主题、本地句翻译优化、打包发布"（FR-09/13/16/21 + P2）。逐项核实 Folio 基座现状后，按前几阶段一贯的"不重复造轮子"原则聚焦真正缺口：</p>
+  <table>
+    <thead><tr><th>M4 项</th><th>FR</th><th>基座/现状</th><th>决策</th></tr></thead>
+    <tbody>
+      <tr><td>多色高亮 + 批注</td><td>FR-13</td><td>Folio 现成（多色高亮/文本框/手绘），手册标"现成"</td><td><span class="tag ok">不重做</span></td></tr>
+      <tr><td>多主题（明/暗）</td><td>FR-09</td><td>设置已有 light/dark 切换</td><td><span class="tag ok">不重做</span></td></tr>
+      <tr><td>标注导出 MD/JSON</td><td>FR-16</td><td>noteExport.ts 已实现</td><td><span class="tag ok">不重做</span></td></tr>
+      <tr><td><b>生词导入/导出 CSV + Anki</b></td><td><b>FR-21</b></td><td>基座无；手册明确"自研核心""避免数据孤岛"</td><td><span class="tag p">本次自研</span></td></tr>
+      <tr><td><b>句库导出 CSV</b></td><td><b>FR-16</b></td><td>仅有标注 MD/JSON，无句库 CSV</td><td><span class="tag p">本次自研</span></td></tr>
+      <tr><td><b>JSON 全量备份/恢复</b></td><td><b>FR-31/T-14</b></td><td>无 collection 级备份</td><td><span class="tag p">本次自研</span></td></tr>
+      <tr><td>打包发布</td><td>—</td><td>electron-builder 脚本现成（dist:win/mac/linux）</td><td><span class="tag ok">已有脚本</span></td></tr>
+      <tr><td>本地句翻译模型优化</td><td>FR-06</td><td>内网拿不到模型，属"评估接入"</td><td><span class="tag ok">保持占位</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>功能说明</h2>
+  <h3>1 · 生词导出（FR-21 / FR-18）</h3>
+  <ul>
+    <li><b>CSV（全字段）：</b>含 word/display/音标/词性/中英释义/例句/出处文档/页码/上下文/标签/复习次数/下次复习 + M3 的 FSRS 五项状态，UTF-8 BOM + CRLF，Excel/Anki 直接可读。</li>
+    <li><b>Anki 卡片（TSV）：</b><code>Front⇥Back⇥Extra</code>，Front 为"单词 /音标/"，Back 含释义+词性，Extra 含例句+上下文+出处；带 BOM，Anki 用"Tab 分隔"导入 Basic 笔记类型。中文逗号/引号/换行均正确转义，不会拆卡。</li>
+  </ul>
+  <h3>2 · 生词导入（FR-21）</h3>
+  <ul>
+    <li>支持本工具导出的完整 CSV，也支持只有 <code>word</code> 一列的外部词表（含无表头单列）。</li>
+    <li>大小写不敏感去重，已存在词自动跳过；导入结果反馈"新增 N / 跳过重复 M / 忽略空行 K"。</li>
+    <li>CSV 解析器处理引号包裹的逗号、转义双引号 <code>""</code> 和内嵌换行，容错 BOM 与尾随换行。</li>
+  </ul>
+  <h3>3 · 句库导出（FR-16）</h3>
+  <ul>
+    <li>原句/译文/出处/页码/关联生词/时间 → CSV，关联词用分号连接。</li>
+  </ul>
+  <h3>4 · JSON 备份/恢复（FR-31 / T-14）</h3>
+  <ul>
+    <li>设置 → Storage 新增"Backup &amp; restore"：一键导出全部生词+句库为一个 JSON（含 schemaVersion），恢复时清空后整批写回，非本工具/损坏文件给出明确错误。</li>
+  </ul>
+  <h3>5 · 入口与交互</h3>
+  <ul>
+    <li>生词本/句库面板头部"导入/导出"下拉菜单；两步删除确认沿用 M2 体验。</li>
+    <li>顶栏"今日复习 N"仍直达复习 Tab（M3 能力不受影响）。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>改动文件</h2>
+  <table>
+    <thead><tr><th>文件</th><th>类型</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td class="file">src/exportData.ts</td><td>新增</td><td>纯函数数据层：CSV/TSV 编解码、生词/句库/Anki 导出、CSV 导入、JSON 备份恢复</td></tr>
+      <tr><td class="file">src/exportData.test.ts</td><td>新增</td><td>13 例：编解码转义、往返保真、去重、Anki 结构、备份恢复与错误处理</td></tr>
+      <tr><td class="file">src/collection.ts</td><td>修改</td><td>新增 putWords/putSentences 批量写入（导入/恢复保留完整条目）</td></tr>
+      <tr><td class="file">src/CollectionPanel.tsx</td><td>修改</td><td>生词本/句库面板加"导入/导出"下拉菜单</td></tr>
+      <tr><td class="file">src/App.tsx</td><td>修改</td><td>导出/导入/备份/恢复回调、隐藏文件选择器、Settings 接线</td></tr>
+      <tr><td class="file">src/SettingsDialog.tsx</td><td>修改</td><td>Storage 区新增 Backup &amp; restore 按钮组</td></tr>
+      <tr><td class="file">src/reading-tools.css · src/styles.css</td><td>修改</td><td>菜单与备份按钮组样式</td></tr>
+      <tr><td class="file">build-verify-m4.js · verify-m4.html</td><td>新增</td><td>验证页生成器（内联桌面端编译后的 exportData）+ 可交互验证页</td></tr>
+      <tr><td class="file">verify-m4-browser.mjs · m4-ux-shots.mjs</td><td>新增</td><td>浏览器自动验收（9 项）+ 体验截图</td></tr>
+      <tr><td class="file">verify-m3-browser.mjs</td><td>修改</td><td>修复队列顺序假设导致的脆弱断言（改为按"恰好一张卡毕业"验证）</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section>
+  <h2>验证结果（全部可复跑）</h2>
+  <table>
+    <thead><tr><th>验证项</th><th>命令</th><th>结果</th></tr></thead>
+    <tbody>
+      <tr><td>类型检查</td><td class="file">npx tsc --noEmit</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>生产构建</td><td class="file">npm run build</td><td><span class="tag ok">通过</span></td></tr>
+      <tr><td>全量单元测试</td><td class="file">npm test -- --run</td><td><span class="tag ok">302/302</span>（M3 289 + 新增 13）</td></tr>
+      <tr><td>M4 浏览器验收</td><td class="file">node verify-m4-browser.mjs</td><td><span class="tag ok">9/9</span></td></tr>
+      <tr><td>M4 页内自测</td><td class="file">verify-m4.html 内「运行全部自测」</td><td><span class="tag ok">8/8</span></td></tr>
+      <tr><td>回归 · M1 词典</td><td class="file">verify-dictionary-test.cjs</td><td><span class="tag ok">12/12</span></td></tr>
+      <tr><td>回归 · M2 浏览器</td><td class="file">verify-m2-browser.mjs</td><td><span class="tag ok">12/12</span></td></tr>
+      <tr><td>回归 · M3 浏览器</td><td class="file">verify-m3-browser.mjs</td><td><span class="tag ok">9/9</span></td></tr>
+      <tr><td>回归 · 手势消歧</td><td class="file">verify-gesture-test.mjs</td><td><span class="tag ok">6/6</span></td></tr>
+    </tbody>
+  </table>
+  <div class="callout a"><b>验证页零偏差说明：</b><code>verify-m4.html</code> 内联的是 <code>src/exportData.ts</code> 经 TypeScript 编译、去除 ESM export 后的 JS——与桌面端完全同源，非另写一套演示逻辑。M3 验证页同理内联 ts-fsrs 官方 UMD。</div>
+  <div class="callout"><b>本轮修复的脆弱测试：</b>M3 浏览器测试原硬编码检查"register"卡的复习状态，但队列顺序不保证其为首卡，偶发误报。已改为验证"评分后恰好一张卡 FSRS 次数=1、下次复习时间推后"，与队列顺序无关，结果稳定 9/9。</div>
+</section>
+
+<section>
+  <h2>已知边界</h2>
+  <ul>
+    <li>句翻译仍是逐词释义（标注"离线"），完整句级翻译属手册 M4"评估接入本地模型"项，内网环境暂不引入。</li>
+    <li>Anki 导入需在 Anki 端选择"字段以 Tab 分隔"并映射到 Basic 笔记类型（Front/Back）。</li>
+    <li>导出为一次性全量快照；增量/差异同步不在本阶段范围。</li>
+    <li>打包发布脚本已就位（dist:win/mac/linux），但正式出安装包与分发属手册"阶段②发布"动作，未在本轮执行。</li>
+  </ul>
+</section>
+
+<footer>英文 PDF 精读辅助工具 · M4 增强与发布 · 2026-12-12</footer>
+</div>
+</body>
+</html>

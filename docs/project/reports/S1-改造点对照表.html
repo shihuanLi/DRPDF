@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S1 改造点对照表 — 英文 PDF 精读辅助工具</title>
+<style>
+  :root{
+    --bg:#f7f8fa;--paper:#fff;--ink:#1f2329;--sub:#646a73;--line:#e5e6eb;
+    --brand:#2b5aed;--brand-soft:#eef2ff;--green:#0a7f5a;--green-soft:#eafaf4;
+    --amber:#b26a00;--amber-soft:#fff7e6;--red:#c0392b;--red-soft:#fdecea;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.7}
+  .wrap{max-width:1180px;margin:0 auto;padding:36px 28px 70px}
+  header{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:26px 30px;margin-bottom:22px}
+  h1{margin:0 0 6px;font-size:25px}
+  .sub{color:var(--sub);font-size:13px}
+  .meta{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:18px}
+  .meta div{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+  .meta span{display:block;color:var(--sub);font-size:11px}.meta b{font-size:13px}
+  section{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:22px 26px;margin-bottom:18px}
+  h2{font-size:18px;margin:0 0 14px;padding-bottom:9px;border-bottom:2px solid var(--brand);display:inline-block}
+  h3{font-size:14px;color:var(--brand);margin:20px 0 8px}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--bg);font-weight:600;white-space:nowrap}
+  tr:nth-child(even) td{background:#fcfcfd}
+  code{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .tag{display:inline-block;border-radius:5px;padding:1px 8px;font-size:11px;font-weight:600;white-space:nowrap}
+  .ready{background:var(--green-soft);color:var(--green)}.tune{background:var(--amber-soft);color:var(--amber)}
+  .build{background:var(--red-soft);color:var(--red)}.done{background:var(--brand-soft);color:var(--brand)}
+  .note{background:var(--brand-soft);border-left:3px solid var(--brand);border-radius:6px;padding:10px 14px;margin:12px 0;font-size:13px}
+  .risk{background:var(--green-soft);border-left:3px solid var(--green);border-radius:6px;padding:10px 14px;margin:12px 0;font-size:13px}
+  .file{font-family:var(--mono);font-weight:600;color:var(--brand)}
+  footer{text-align:center;color:var(--sub);font-size:12px;padding:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>S1 · 改造点对照表</h1>
+  <div class="sub">英文 PDF 精读辅助工具 · Folio 基座实测核实（非文档推测）· 用于指导 S2 编码</div>
+  <div class="meta">
+    <div><span>基座</span><b>Folio v1.17.0 · MIT</b></div>
+    <div><span>锁定 commit</span><b>589d6b4 (2026-12-09)</b></div>
+    <div><span>核实方式</span><b>克隆后逐文件读取</b></div>
+    <div><span>核实日期</span><b>2026-12-12</b></div>
+  </div>
+</header>
+
+<section>
+  <h2>① 手册第 22 章核实结论</h2>
+  <div class="risk"><b>全部命中，无需修订手册。</b>手册基于 2026-12-11 官方 README 的核实与 2026-12-09 的实际代码一致：OCR 内置、electron-updater 内置、改造点文件存在。基座构建 <code>npm run build</code> 已通过（tsc + vite，2.05s）。</div>
+  <table>
+    <tr><th>核实项</th><th>手册说法</th><th>实测结果</th><th>影响</th></tr>
+    <tr><td>协议 / 基座</td><td>MIT，可闭源</td><td><code>LICENSE</code> 存在，MIT；<code>package.json</code> name=folio-pdf-reader v1.17.0</td><td>合规路线不变</td></tr>
+    <tr><td>技术栈</td><td>React + TS + Vite + pdf.js + Electron</td><td>React 19.3 / TS 7 / Vite 8 / pdfjs-dist 6.5 / Electron 45.6，全部对上</td><td>新增模块用 .ts/.tsx 随项目走</td></tr>
+    <tr><td>OCR</td><td>内置 Automatic OCR</td><td><code>src/pageOcr.ts</code>、<code>src/ocrWorker.ts</code>、<code>electron/ocr-download.mjs</code> 均在；README 明确说明</td><td>FR-33 零开发</td></tr>
+    <tr><td>自动更新</td><td>内置 electron-updater</td><td>依赖含 <code>electron-updater@^6.8.11</code>；<code>electron/main.cjs</code> 有完整 updater 链路；publish 指向 <code>Forward-Future/folio-releases</code></td><td>FR-41 只需换 Releases 通道</td></tr>
+    <tr><td>Ask AI</td><td>需自备密钥</td><td><code>src/AiPanel.tsx</code>、<code>electron/ai.cjs</code>，支持 ChatGPT/Claude/Gemini/OpenRouter/Custom</td><td>划句翻译不可依赖它（离线要求）</td></tr>
+    <tr><td>本地词典</td><td>无，需自研</td><td>代码库无任何词典模块，确认缺口</td><td><b>本项目核心增量</b></td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>② FR → 文件对照表（M1 重点）</h2>
+  <p>图例：<span class="tag ready">现成</span>直接用 · <span class="tag tune">微调</span>需改造 · <span class="tag build">自研</span>需新代码 · <span class="tag done">已验</span>本次已验证</p>
+  <table>
+    <tr><th>FR</th><th>需求</th><th>状态</th><th>落地文件 / 方案</th></tr>
+    <tr><td>FR-01</td><td>导入英文 PDF</td><td><span class="tag ready">现成</span></td><td><code>src/pdfInput.ts</code> + <code>electron/main.cjs</code>；拖拽/批量/URL/密码保护全覆盖</td></tr>
+    <tr><td>FR-02</td><td>文本层 + 分页 + bbox</td><td><span class="tag tune">微调</span></td><td><code>src/pdf.ts</code>（loadPdf）+ pdf.js 文本层；需验证词级 bbox，回溯依赖它</td></tr>
+    <tr><td><b>FR-05</b></td><td><b>单击点词翻译</b></td><td><span class="tag build">自研核心</span></td><td><b>新增 <code>src/dictionary.ts</code>（适配器）+ <code>src/WordCard.tsx</code>（词卡）；在 <code>src/App.tsx</code> 单击事件里挂接</b></td></tr>
+    <tr><td><b>FR-06</b></td><td><b>划句翻译</b></td><td><span class="tag build">自研核心</span></td><td><b>复用 <code>src/Selection.tsx</code> 的 <code>useTextSelection</code>（已输出 text/page/x/top/bottom），在 <code>SelectionPopover</code> 加「译」按钮</b></td></tr>
+    <tr><td>FR-07</td><td>点词/划句消歧</td><td><span class="tag tune">微调</span></td><td><code>src/Selection.tsx</code> 已有 pointerdown/pointerup 状态；加时间 &lt;250ms + 位移 &lt;4px 判定</td></tr>
+    <tr><td>FR-08</td><td>翻译结果面板</td><td><span class="tag tune">微调</span></td><td><code>src/NotesPanel.tsx</code> / <code>src/AiPanel.tsx</code> 是现成侧栏范式，新建翻译卡片</td></tr>
+    <tr><td>FR-09</td><td>翻译引擎可配</td><td><span class="tag build">自研</span></td><td>定义 <code>TranslateAdapter</code> 接口（手册 16.1），离线词典实现 + 预留在线</td></tr>
+    <tr><td>FR-10</td><td>翻译缓存</td><td><span class="tag build">自研</span></td><td>适配器层加 Map/localStorage 缓存</td></tr>
+    <tr><td>FR-24</td><td>页码/缩放/翻页</td><td><span class="tag ready">现成</span></td><td><code>src/App.tsx</code> toolbar + <code>src/ZoomMenu.tsx</code> + <code>src/wheelPaging.ts</code></td></tr>
+    <tr><td>FR-31</td><td>本地持久化</td><td><span class="tag tune">微调</span></td><td><code>src/preferences.ts</code>（localStorage 封装）+ <code>src/recent.ts</code>；新增词卡/缓存键</td></tr>
+    <tr><td><b>FR-34</b></td><td><b>离线词典翻译</b></td><td><span class="tag build">自研核心</span></td><td><b>词库方案见下节：npm 包 <code>ecdict@0.0.4</code>（63MB CSV / 119MB JSON）</b></td></tr>
+    <tr><td>FR-33</td><td>扫描件 OCR</td><td><span class="tag ready">现成</span></td><td><code>src/pageOcr.ts</code> 等，零开发</td></tr>
+    <tr><td>FR-41</td><td>版本自动更新</td><td><span class="tag done">已验</span></td><td><code>electron/main.cjs</code> 内置；发布时把 <code>build.publish</code> 换成自有 Releases</td></tr>
+    <tr><td>FR-12/13/16</td><td>标注/高亮/导出</td><td><span class="tag ready">现成</span></td><td><code>src/markup.ts</code> + <code>src/NotePanel.tsx</code> + <code>src/noteExport.ts</code>（M2 接入句库）</td></tr>
+    <tr><td>FR-17~21</td><td>生词本 + FSRS</td><td><span class="tag build">自研</span></td><td>M3：新建 vocabulary 表 + FSRS-6（手册 23.2）</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>③ 词库方案（内网适配）</h2>
+  <div class="note">
+    <b>网络实测：</b>内网环境 git clone / npm install 正常，但 GitHub Release 大文件失败或极慢（Electron 二进制 fetch failed；ECDICT 207MB 仅 36KB/s）。<b>调整：</b>不用 GitHub Release 的 SQLite 包，改走 npm 源。
+  </div>
+  <table>
+    <tr><th>方案</th><th>体积</th><th>来源</th><th>内网可用性</th><th>结论</th></tr>
+    <tr><td>ECDICT SQLite 全量包</td><td>207MB 压缩</td><td>GitHub Release</td><td>❌ 36KB/s</td><td>放弃（M1 不依赖）</td></tr>
+    <tr><td><code>ecdict</code> npm 包</td><td>69MB 安装 / 63MB CSV</td><td>npm registry</td><td>✅ 秒装</td><td><b>采用</b></td></tr>
+    <tr><td>内建 JSON 词库</td><td>119MB <code>dict.json</code></td><td>同上</td><td>✅</td><td>备选（主进程加载）</td></tr>
+  </table>
+  <p>实测查询（<code>searchWord</code> / <code>findLemma</code>）：</p>
+  <table>
+    <tr><th>查询词</th><th>返回词条</th><th>音标</th><th>中文释义示例</th><th>附加信息</th></tr>
+    <tr><td>register</td><td>register</td><td>'redʒistә</td><td>n. 寄存器, 记录, 登记簿…</td><td>collins=3, oxford=1, [计] 寄存器</td></tr>
+    <tr><td>embedded</td><td>embed（原型还原）</td><td>im'bed</td><td>vt. 使插入, 使嵌入…</td><td>lemma=embed, exchange 含 d/i/3/p</td></tr>
+    <tr><td>firmware</td><td>firmware</td><td>'fә:m,weә</td><td>[计] 固件</td><td>技术词命中</td></tr>
+    <tr><td>burns</td><td>burn（findLemma）</td><td>—</td><td>lemma 还原成功</td><td>frequency=5916</td></tr>
+  </table>
+  <div class="risk"><b>架构决策：</b>词库放 Electron 主进程（Node 侧 <code>require('ecdict')</code>），渲染进程通过 IPC 查询，避免 119MB JSON 进浏览器主线程。浏览器预览版用预生成的精简词表（高频词）验证交互。</div>
+</section>
+
+<section>
+  <h2>④ S2 落地清单（M1 范围）</h2>
+  <table>
+    <tr><th>#</th><th>任务</th><th>文件</th><th>验收</th></tr>
+    <tr><td>1</td><td>翻译适配器接口 + 离线实现</td><td><code>src/dictionary.ts</code>（新）</td><td>TS 编译通过</td></tr>
+    <tr><td>2</td><td>主进程 IPC 词库查询</td><td><code>electron/dictionary.cjs</code>（新）+ <code>preload.cjs</code> + <code>desktop.d.ts</code></td><td>点词返回释义</td></tr>
+    <tr><td>3</td><td>单击取词 + 消歧</td><td><code>src/App.tsx</code> + <code>src/Selection.tsx</code></td><td>T-04 单击词卡 / T-05 不误触</td></tr>
+    <tr><td>4</td><td>词卡 UI + 划句译文</td><td><code>src/WordCard.tsx</code>（新）+ <code>reading-tools.css</code></td><td>卡片含释义/音标/例句/加生词本</td></tr>
+    <tr><td>5</td><td>缓存 + 设置持久化</td><td><code>src/preferences.ts</code> 扩展</td><td>断网可用 / 重开保留</td></tr>
+    <tr><td>6</td><td>HTML 预览验证页</td><td><code>verify-m1.html</code>（新，纯 .js）</td><td>浏览器直接打开演示核心流程</td></tr>
+  </table>
+</section>
+
+<footer>S1 改造点对照表 · 基于 Folio v1.17.0 实仓核实 · 2026-12-12</footer>
+</div>
+</body>
+</html>

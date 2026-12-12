@@ -1,9 +1,22 @@
 // Shared by the Ask AI panel and Settings: the providers' pages, and the ChatGPT sign-in flow.
 import { readSetting, writeSetting } from "./preferences";
 
-export const PROVIDERS = { chatgpt: "ChatGPT", claude: "Claude", gemini: "Gemini", openrouter: "OpenRouter", custom: "Custom endpoint" } as const;
+export const PROVIDERS = {
+  chatgpt: "ChatGPT", claude: "Claude", gemini: "Gemini", openrouter: "OpenRouter",
+  deepseek: "DeepSeek", qwen: "Tongyi Qianwen", kimi: "Kimi", glm: "Zhipu GLM",
+  custom: "Custom endpoint",
+} as const;
 export type AiProvider = keyof typeof PROVIDERS;
 export type GeminiMode = "agy" | "api";
+
+/** Presets for the built-in Chinese OpenAI-compatible providers. Keys are never bundled. */
+export const CN_PROVIDERS: { id: CnProvider; baseUrl: string; defaultModel: string; keyUrl: string }[] = [
+  { id: "deepseek", baseUrl: "https://api.deepseek.com/v1", defaultModel: "deepseek-chat", keyUrl: "https://platform.deepseek.com/api_keys" },
+  { id: "qwen", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", defaultModel: "qwen-plus", keyUrl: "https://dashscope.console.aliyun.com/apiKey" },
+  { id: "kimi", baseUrl: "https://api.moonshot.cn/v1", defaultModel: "moonshot-v1-8k", keyUrl: "https://platform.moonshot.cn/console/api-keys" },
+  { id: "glm", baseUrl: "https://open.bigmodel.cn/api/paas/v4", defaultModel: "glm-4-plus", keyUrl: "https://open.bigmodel.cn/usercenter/apikeys" },
+];
+export const isCnProvider = (id: string): id is CnProvider => CN_PROVIDERS.some((p) => p.id === id);
 
 export function savedProvider(): AiProvider {
   const saved = readSetting("folio:ai-provider");
@@ -12,6 +25,12 @@ export function savedProvider(): AiProvider {
 
 export function savedGeminiMode(): GeminiMode {
   return readSetting("folio:ai-gemini-mode") === "api" ? "api" : "agy";
+}
+
+/** Model for a provider, including the preset default for Chinese providers that may not be persisted yet. */
+export function savedAiModel(provider: string): string {
+  return readSetting(`folio:ai-model:${provider}`)
+    ?? (isCnProvider(provider) ? CN_PROVIDERS.find(p => p.id === provider)?.defaultModel ?? "" : "");
 }
 
 // Storage events reach the other document tabs. The local event updates the panel beside Settings.

@@ -5,6 +5,7 @@ import { checkPageCount, readPdfBlob } from "./pdfInput";
 import { Icon } from "./icons";
 import { deletePages, draftChanged, movePage, pageKey, rotatePages, startDraft, stepDraft, withPages, type DraftPage, type PageDraft } from "./organize";
 import { IS_MAC, keys } from "./platform";
+import { useT } from "./i18n";
 import { anchoredScrollTop, loadPageSizes, rowAt, thumbLayout, THUMB_ROW_EXTRA, type PageSize } from "./thumbnails";
 
 interface Props {
@@ -25,14 +26,24 @@ interface Props {
   onTab: (tab: SidebarTab) => void;
   notes: ReactNode;
   noteCount: number;
+  /** M2: vocabulary and sentence collection panels, injected by App. */
+  vocabulary?: ReactNode;
+  sentences?: ReactNode;
+  vocabCount?: number;
+  sentenceCount?: number;
+  /** M3: FSRS review panel, injected by App. */
+  review?: ReactNode;
+  dueCount?: number;
 }
 
-export type SidebarTab = "pages" | "outline" | "notes";
+export type SidebarTab = "pages" | "outline" | "notes" | "vocabulary" | "sentences" | "review";
 
 type PageAction = "delete" | "left" | "right" | "insert";
 
 export function Sidebar({ pdf, page, rotation, onSelectPage, onSelectDest, draft, onDraft, onImport, onSaveDraft, onOpenCopy, onExportPages,
-  tab, onTab: setTab, notes, noteCount, bookmarkedPages, onToggleBookmark }: Props) {
+  tab, onTab: setTab, notes, noteCount, vocabulary, sentences, vocabCount = 0, sentenceCount = 0,
+  review, dueCount = 0, bookmarkedPages, onToggleBookmark }: Props) {
+  const t = useT();
   const [outline, setOutline] = useState<OutlineItem[] | null>(null);
   const [bookmarkedOnly, setBookmarkedOnly] = useState(false);
   const [organizerPick, setOrganizerPick] = useState<string[] | null>(null);
@@ -121,24 +132,42 @@ export function Sidebar({ pdf, page, rotation, onSelectPage, onSelectDest, draft
     <aside className={`sidebar tab-${tab}`}>
       <div className="sidebar-tabs" role="tablist">
         <button role="tab" aria-selected={tab === "pages"} className={tab === "pages" ? "on" : ""} onClick={() => setTab("pages")}>
-          Pages
+          {t("Pages")}
         </button>
         <button role="tab" aria-selected={tab === "outline"} className={tab === "outline" ? "on" : ""} onClick={() => setTab("outline")}>
-          Outline
+          {t("Outline")}
         </button>
         <button role="tab" aria-selected={tab === "notes"} className={tab === "notes" ? "on" : ""} onClick={() => setTab("notes")}>
-          Notes{noteCount > 0 && <span className="tab-count">{noteCount}</span>}
+          {t("Notes")}{noteCount > 0 && <span className="tab-count">{noteCount}</span>}
+        </button>
+        <button role="tab" aria-selected={tab === "vocabulary"} className={tab === "vocabulary" ? "on" : ""} onClick={() => setTab("vocabulary")}
+          title={t("Vocabulary list")}>
+          {t("Vocabulary")}{vocabCount > 0 && <span className="tab-count">{vocabCount}</span>}
+        </button>
+        <button role="tab" aria-selected={tab === "sentences"} className={tab === "sentences" ? "on" : ""} onClick={() => setTab("sentences")}
+          title={t("Sentence collection")}>
+          {t("Sentences")}{sentenceCount > 0 && <span className="tab-count">{sentenceCount}</span>}
+        </button>
+        <button role="tab" aria-selected={tab === "review"} className={tab === "review" ? "on" : ""} onClick={() => setTab("review")}
+          title={t("FSRS review")}>
+          {t("Review")}{dueCount > 0 && <span className="tab-count due">{dueCount}</span>}
         </button>
       </div>
       {tab === "pages" && (
         <button type="button" className="bookmark-filter" aria-pressed={bookmarkedOnly} disabled={bookmarkedPages === null}
-          title={bookmarkedOnly ? "Show all pages" : "Show bookmarked pages"} onClick={() => setBookmarkedOnly(only => !only)}>
-          <Icon name="bookmark" size={13} /> Bookmarked
+          title={t(bookmarkedOnly ? "Show all pages" : "Show bookmarked pages")} onClick={() => setBookmarkedOnly(only => !only)}>
+          <Icon name="bookmark" size={13} /> {t("Bookmarked")}
         </button>
       )}
       <div className="sidebar-scroll">
         {tab === "notes" ? (
           notes
+        ) : tab === "vocabulary" ? (
+          vocabulary
+        ) : tab === "sentences" ? (
+          sentences
+        ) : tab === "review" ? (
+          review
         ) : tab === "pages" ? (
           <Thumbnails pdf={pdf} page={page} rotation={rotation}
             onSelect={onSelectPage} onExportPages={onExportPages} onOrganize={organize} insertAllowed={insertAllowed}
@@ -146,7 +175,7 @@ export function Sidebar({ pdf, page, rotation, onSelectPage, onSelectDest, draft
         ) : outline === null ? null : outline.length === 0 ? (
           <div className="empty-outline">
             <Icon name="list" size={22} />
-            <p>This document has no outline.</p>
+            <p>{t("This document has no outline.")}</p>
           </div>
         ) : (
           <ul className="outline">
@@ -156,10 +185,10 @@ export function Sidebar({ pdf, page, rotation, onSelectPage, onSelectDest, draft
           </ul>
         )}
       </div>
-      {tab !== "notes" && (
+      {tab !== "notes" && tab !== "vocabulary" && tab !== "sentences" && tab !== "review" && (
         <div className="organize-actions">
           <button className="link small" onClick={() => organize()}>
-            <Icon name="grid" size={14} /> Organize pages
+            <Icon name="grid" size={14} /> {t("Organize pages")}
           </button>
         </div>
       )}
@@ -168,14 +197,16 @@ export function Sidebar({ pdf, page, rotation, onSelectPage, onSelectDest, draft
 }
 
 function OutlineNode({ item, onSelect, depth }: { item: OutlineItem; onSelect: (d: unknown) => void; depth: number }) {
+  const t = useT();
   const [open, setOpen] = useState(depth === 0 && item.items.length < 12);
   const hasKids = item.items.length > 0;
   return (
     <li>
-      <div className="outline-row" style={{ paddingLeft: 8 + depth * 14 }}>
-        <button className={`outline-toggle ${hasKids ? "" : "hidden"} ${open ? "open" : ""}`} onClick={() => setOpen(!open)} tabIndex={hasKids ? 0 : -1} aria-label="Expand">
+      <div className={`outline-row outline-level-${Math.min(depth, 4)}`} style={{ paddingLeft: 8 + depth * 14 }}>
+        <button className={`outline-toggle ${hasKids ? "" : "hidden"} ${open ? "open" : ""}`} onClick={() => setOpen(!open)} tabIndex={hasKids ? 0 : -1} aria-label={t("Expand")}>
           <Icon name="chevronRight" size={13} />
         </button>
+        <span className="outline-marker" aria-hidden="true" />
         <button
           className="outline-title"
           onClick={() => (item.url ? window.open(item.url, "_blank", "noopener") : item.dest && onSelect(item.dest))}
@@ -496,6 +527,18 @@ function Thumbnails({ pdf, page, rotation, onSelect, rows, activeKey, picks, onM
   const [picked, setPicked] = useState<Set<string> | null>(null);
   const anchor = useRef<string | null>(null);
   const [menu, setMenu] = useState<PageMenuTarget | null>(null);
+  // Long documents load page sizes in batches. Remember real user scrolling so the
+  // active-page reveal below cannot yank the list back to the current page mid-scroll.
+  const userScrolledAt = useRef(0);
+  useEffect(() => {
+    const scroll = listRef.current?.parentElement;
+    if (!scroll) return;
+    const onScroll = (event: Event) => {
+      if (event.isTrusted) userScrolledAt.current = performance.now();
+    };
+    scroll.addEventListener("scroll", onScroll, { passive: true });
+    return () => scroll.removeEventListener("scroll", onScroll);
+  }, []);
   useLayoutEffect(() => {
     setPicked(null);
     setMenu(null);
@@ -604,10 +647,12 @@ function Thumbnails({ pdf, page, rotation, onSelect, rows, activeKey, picks, onM
     };
   }, [count, layout]);
 
-  // Keep the active thumbnail in view as the reader scrolls. Not on every size update, or the list would
-  // snap back to the active page while the reader scrolls it during loading.
+  // Reveal the active page when the document opens or the reader navigates, but never
+  // override a scroll the reader started themselves — otherwise batches of page sizes
+  // arriving on long PDFs snap the list back and make it impossible to scroll or click.
   useEffect(() => {
     if (activeIndex < 0) return;
+    if (performance.now() - userScrolledAt.current < 1500) return;
     const { tops } = layoutRef.current;
     const scroll = listRef.current!.parentElement!;
     const top = tops[activeIndex] ?? 0;

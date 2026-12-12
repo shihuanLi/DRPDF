@@ -55,7 +55,7 @@ function GrowingTextarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement
 
 export function NotesPanel({ state, onExport, persisted, onReveal, onNote, onRemove, onDocNote, onAsk }: Props) {
   const docNote = useDebouncedField(state.note, onDocNote);
-  const highlights = state.marks.filter((m) => m.type === "highlight" || (m.type === "freetext" && m.text));
+  const highlights = state.marks.filter((m) => m.type === "highlight" || m.type === "underline" || (m.type === "freetext" && m.text));
   const other = state.marks.length - highlights.length;
 
   return (
@@ -112,11 +112,11 @@ function MarkCard({ mark, onReveal, onNote, onRemove, onAsk }: {
         <span className="mark-page">p. {mark.page + 1}</span>
         {mark.text || (mark.type === "freetext" ? "Text box" : "Highlight")}
       </button>
-      {mark.type === "highlight" && (
+      {(mark.type === "highlight" || mark.type === "underline") && (
         <GrowingTextarea className="mark-note" placeholder="Add a note…" aria-label="Note" rows={1} {...note} />
       )}
       <div className="mark-actions">
-        {mark.type === "highlight" && (
+        {(mark.type === "highlight" || mark.type === "underline") && (
           <button className="pill-btn" onClick={() => onAsk(mark)} title="Ask AI about this highlight" aria-label="Ask AI about this highlight">
             <Icon name="sparkle" size={14} />
           </button>

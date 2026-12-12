@@ -53,6 +53,39 @@
   --page-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 12px 32px -8px rgba(0, 0, 0, 0.7);
 }
 
+/* ── M7: background palettes ─────────────────────────────────────────────
+   Kept separate from the light/dark token set, so a palette can be applied
+   on top of either base theme. PDF page colors are never touched here. */
+:root[data-bg="sepia"]:not([data-theme="dark"]) {
+  --bg: #f0e7d3; --stage: #e4d8bd; --surface: #fbf6e9; --surface-2: #f5edd9;
+  --hover: rgba(70, 52, 26, 0.06); --active: rgba(70, 52, 26, 0.1);
+  --text: #3b3021; --text-2: #6b5b43; --text-3: #9c8b70;
+  --line: rgba(59, 48, 33, 0.1); --line-strong: rgba(59, 48, 33, 0.18);
+  --accent: #b5651d; --accent-soft: rgba(181, 101, 29, 0.13); --accent-text: #945018;
+}
+:root[data-bg="slate"]:not([data-theme="dark"]) {
+  --bg: #e8edf3; --stage: #dce3ec; --surface: #f6f8fb; --surface-2: #eef2f7;
+  --hover: rgba(24, 44, 70, 0.055); --active: rgba(24, 44, 70, 0.09);
+  --text: #1b2734; --text-2: #536477; --text-3: #8b99a9;
+  --line: rgba(24, 44, 70, 0.09); --line-strong: rgba(24, 44, 70, 0.16);
+  --accent: #3b6ea5; --accent-soft: rgba(59, 110, 165, 0.12); --accent-text: #2d5680;
+}
+:root[data-bg="mint"]:not([data-theme="dark"]) {
+  --bg: #e8f0e9; --stage: #dae8dd; --surface: #f6faf7; --surface-2: #eef5f0;
+  --hover: rgba(22, 62, 39, 0.055); --active: rgba(22, 62, 39, 0.09);
+  --text: #1e2b21; --text-2: #526654; --text-3: #8a9c8d;
+  --line: rgba(22, 62, 39, 0.09); --line-strong: rgba(22, 62, 39, 0.16);
+  --accent: #2f7d5b; --accent-soft: rgba(47, 125, 91, 0.12); --accent-text: #235f45;
+}
+:root[data-bg="navy"][data-theme="dark"] {
+  --bg: #111827; --stage: #0b1220; --surface: #1b2536; --surface-2: #151e2d;
+  --hover: rgba(191, 219, 254, 0.07); --active: rgba(191, 219, 254, 0.12);
+  --text: #e5ecf7; --text-2: #a3b2c7; --text-3: #6c7b91;
+  --line: rgba(191, 219, 254, 0.08); --line-strong: rgba(191, 219, 254, 0.16);
+  --accent: #60a5fa; --accent-soft: rgba(96, 165, 250, 0.16); --accent-text: #93c5fd;
+  --page-shadow: 0 0 0 1px rgba(191, 219, 254, 0.05), 0 12px 32px -8px rgba(0, 0, 0, 0.75);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -340,25 +373,47 @@ kbd {
   margin-left: 0;
   opacity: 1;
 }
+/* Left translation panel: takes its own column so it never covers the page text. */
+.translation-panel {
+  width: 300px;
+  margin-left: -300px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+  transition: margin-left 0.25s var(--ease), opacity 0.2s;
+  opacity: 0;
+  min-height: 0;
+}
+.app[data-translation] .translation-panel {
+  margin-left: 0;
+  opacity: 1;
+}
 
 .sidebar-tabs {
-  display: flex;
-  gap: 2px;
-  padding: 10px 10px 6px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 6px;
+  padding: 10px 10px 8px;
 }
-/* One sidebar width for every tab, so switching tabs never resizes anything. */
+/* Two rows keep every label and its count fully visible at the fixed sidebar width.
+   A single equal-width row squeezed "Notes 12" into the neighbouring tab. */
 .sidebar-tabs button {
-  flex: 1 1 0;
   min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   height: 30px;
+  padding: 0 8px;
   border-radius: 7px;
   font-size: 12.5px;
   font-weight: 520;
   white-space: nowrap;
+  overflow: hidden;
   color: var(--text-3);
 }
 .sidebar-tabs button:hover {
@@ -386,7 +441,9 @@ kbd {
 
 .sidebar-scroll {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 6px 0 24px;
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
@@ -529,6 +586,25 @@ kbd {
 .outline-toggle.hidden {
   visibility: hidden;
 }
+/* Hierarchy markers: shape, colour and weight differ by nesting level. */
+.outline-marker {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-right: 8px;
+  border-radius: 2px;
+  background: var(--text-3);
+  opacity: 0.9;
+}
+.outline-level-0 .outline-marker { width: 9px; height: 9px; border-radius: 2px; background: #e0a23c; }
+.outline-level-1 .outline-marker { border-radius: 50%; background: #4f8ef7; }
+.outline-level-2 .outline-marker { border-radius: 50%; background: transparent; border: 1.5px solid #7fb0f5; }
+.outline-level-3 .outline-marker { width: 6px; height: 6px; border-radius: 50%; background: #9aa4b2; }
+.outline-level-4 .outline-marker { width: 6px; height: 6px; border-radius: 1px; background: #b8bfc9; }
+.outline-row.outline-level-0 .outline-title { font-weight: 650; color: var(--text); }
+.outline-row.outline-level-2 .outline-title,
+.outline-row.outline-level-3 .outline-title,
+.outline-row.outline-level-4 .outline-title { font-size: 12px; color: var(--text-3); }
 .outline-title {
   flex: 1;
   text-align: left;
@@ -646,6 +722,19 @@ kbd {
   --highlight-bg-color: rgba(255, 196, 0, 0.45);
   --highlight-selected-bg-color: rgba(229, 83, 61, 0.55);
   border-radius: 2px;
+}
+/* FR-12: Folio underlines are pdf.js highlight editors with a Folio marker class.
+   The fill becomes transparent and a bottom border takes its place. */
+.annotationEditorLayer .highlightEditor.folio-underline,
+.annotationEditorLayer .highlight.folio-underline {
+  --highlight-bg-color: transparent !important;
+  --highlight-selected-bg-color: transparent !important;
+  background: transparent !important;
+  border-bottom: 2px solid var(--mark-color, #E5533D);
+}
+.annotationEditorLayer .highlightEditor.folio-underline .highlightArea,
+.textLayer .highlight.folio-underline {
+  background: transparent !important;
 }
 
 /* ── Floating pills ─────────────────────────────────────────────────── */
@@ -1423,6 +1512,9 @@ kbd {
 .signature-photo { overflow: hidden; border: 1px solid var(--line-strong); border-radius: 10px; background: white; }
 .signature-crop canvas { display: block; max-width: 100%; max-height: 240px; margin: auto; touch-action: none; cursor: crosshair; }
 .annotationEditorLayer.inkEditing { touch-action: none; }
+/* Eraser mode keeps editors clickable; the cursor signals that a click removes the mark. */
+.app[data-eraser] .annotationEditorLayer,
+.app[data-eraser] .annotationEditorLayer * { cursor: crosshair; }
 /* Placed signatures stay clickable in Select mode (outside Edit mode) so readers can move, resize, or remove them. */
 .app:not([data-content-edit]) .annotationEditorLayer.disabled.nonEditing .stampEditor {
   pointer-events: auto;
@@ -1659,6 +1751,12 @@ body:has(.signature-field-picker) .signature-suggestion { display: none; }
     z-index: 12;
     box-shadow: var(--shadow-lg);
   }
+  .app[data-translation] .translation-panel {
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 13;
+    box-shadow: var(--shadow-lg);
+  }
   .hero h1 {
     font-size: 34px;
   }
@@ -1734,3 +1832,21 @@ body:has(.signature-field-picker) .signature-suggestion { display: none; }
 .image-corner.nw, .image-corner.se { cursor: nwse-resize; }
 .image-corner.ne, .image-corner.sw { cursor: nesw-resize; }
 .folio-place-actions { position: absolute; z-index: 11; left: 50%; bottom: 76px; transform: translateX(-50%); display: flex; gap: 6px; padding: 5px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); box-shadow: var(--shadow-sm); }
+
+/* M3 FR-20: today's due counter in the top bar. */
+.due-pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 28px; padding: 0 10px; border-radius: 14px; cursor: pointer;
+  border: 1px solid var(--border); background: var(--surface);
+  color: var(--text-2); font-size: 11.5px; white-space: nowrap;
+}
+.due-pill b { color: var(--text-3); font-variant-numeric: tabular-nums; }
+.due-pill.has-due { border-color: var(--accent); color: var(--accent-text); }
+.due-pill.has-due b {
+  color: #fff; background: var(--accent); border-radius: 9px;
+  padding: 0 6px; line-height: 18px; min-width: 18px; text-align: center;
+}
+
+/* M4 FR-31: backup/restore action row in Settings → Storage. */
+.settings-row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.settings-row-actions .btn { display: inline-flex; align-items: center; gap: 6px; }

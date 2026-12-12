@@ -139,7 +139,8 @@
 
 /* ── Notes tab ──────────────────────────────────────────────────────── */
 .tab-count {
-  margin-left: 4px;
+  flex: none;
+  margin-left: 2px;
   padding: 0 5px;
   border-radius: 8px;
   font-size: 10.5px;
@@ -1088,4 +1089,370 @@
   padding: 1px 4px;
   border-radius: 4px;
   background: var(--hover);
+}
+
+/* ── Word card (single-click translation, FR-05) ───────────────────── */
+.word-card {
+  position: absolute;
+  z-index: 14;
+  width: 320px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+  animation: pop-in 0.16s var(--ease);
+  user-select: text;
+  overflow: hidden;
+}
+.wc-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 12px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.wc-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.wc-title strong {
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--text);
+  word-break: break-word;
+}
+.wc-phonetic {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.wc-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--text-3);
+}
+.wc-close:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+.wc-body {
+  padding: 10px 12px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+.wc-muted {
+  font-size: 13px;
+  color: var(--text-3);
+  padding: 8px 0;
+}
+.wc-via {
+  font-size: 11.5px;
+  color: var(--brand, #2b5aed);
+  margin-bottom: 5px;
+}
+.wc-meaning {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text);
+  white-space: pre-wrap;
+}
+.wc-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+.wc-tags span {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--text-2);
+}
+.wc-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 10px;
+  border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg, transparent) 40%, transparent);
+}
+.wc-actions .pop-btn[disabled] {
+  opacity: 0.5;
+  cursor: default;
+}
+.wc-engine {
+  font-size: 11px;
+  color: var(--text-3);
+}
+
+/* ── Sentence gloss panel (drag selection, FR-06 / UX-06) ───────────── */
+.sentence-card {
+  width: 100%;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  user-select: text;
+}
+.translation-panel .wc-body {
+  max-height: none;
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+}
+.translation-panel .sentence-card {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.sc-source {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-2);
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px dashed var(--line);
+  /* M8: show the full selected passage; the panel scrolls instead of clipping the English. */
+  white-space: pre-wrap;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+  flex-shrink: 0;
+}
+.sc-result {
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: var(--text);
+}
+.sc-glosses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 8px;
+  font-size: 11.5px;
+  color: var(--text-2);
+}
+.sc-glosses b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ── M7: AI whole-sentence result + docked word card ─────────────────── */
+.sc-ai-block {
+  margin: 2px 0 10px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.sc-ai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.sc-ai-head strong { font-size: 12px; color: var(--text-2); }
+.sc-ai-result {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.sc-ai-error { font-size: 12.5px; line-height: 1.5; color: var(--accent-text); }
+.sc-gloss-details { margin-top: 2px; }
+.sc-gloss-details summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 11.5px;
+  color: var(--text-3);
+  padding: 5px 0;
+}
+.sc-gloss-details summary::-webkit-details-marker { display: none; }
+.sc-gloss-details summary::before { content: "▸ "; }
+.sc-gloss-details[open] summary::before { content: "▾ "; }
+
+/* ── M8: on-demand sentence-structure analysis ─────────────────────── */
+.sc-structure-details { margin: 2px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.sc-structure-details summary {
+  cursor: pointer;
+  list-style: none;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+  padding: 5px 0;
+}
+.sc-structure-details summary::-webkit-details-marker { display: none; }
+.sc-structure-details summary::before { content: "▸ "; }
+.sc-structure-details[open] summary::before { content: "▾ "; }
+.sc-structure-hint { font-size: 11px; line-height: 1.5; color: var(--text-3); margin: 2px 0 6px; }
+.sc-structure-details .pop-btn { margin: 2px 0 6px; }
+.sc-structure-result {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.word-card.docked {
+  position: static;
+  width: 100%;
+  max-width: none;
+  box-shadow: none;
+  border-radius: 10px;
+  margin: 0;
+}
+.translation-panel .word-card.docked {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+.translation-panel .word-card.docked .wc-body { max-height: none; flex: 1; min-height: 0; }
+
+/* ── M2 collection panels (vocabulary / sentences) ───────────────────── */
+.collection-search, .collection-filter {
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 6px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg, #fff);
+  color: var(--text);
+  font-size: 12.5px;
+}
+.collection-search:focus, .collection-filter:focus { border-color: var(--brand, #2b5aed); outline: none; }
+.collection-filter { max-width: 100%; }
+.vocab-card .mark-quote { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+.vocab-ph { font-size: 11px; color: var(--text-3); font-weight: 400; }
+.vocab-meaning {
+  font-size: 12.5px; line-height: 1.55; color: var(--text); padding: 3px 0;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.vocab-context {
+  font-size: 11.5px; color: var(--text-3); font-style: italic;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.sentence-list-card .mark-quote { display: block; }
+.vocab-card .mark-actions, .sentence-list-card .mark-actions { justify-content: flex-end; }
+
+/* ── UX audit: two-step delete confirmation ───────────────────────────── */
+.pill-btn.confirm-delete.armed {
+  background: var(--red, #c0392b);
+  color: #fff;
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 5px;
+}
+.pill-btn.confirm-delete.armed::after { content: ""; }
+
+/* ── UX audit: primary one-step save button on the sentence card ──────── */
+.wc-actions .pop-btn.primary {
+  background: var(--accent, #2b5aed);
+  color: #fff;
+  font-weight: 600;
+}
+.wc-actions .pop-btn.primary:hover {
+  background: var(--accent-hover, #1e46c4);
+  color: #fff;
+}
+.wc-actions .pop-btn.primary[disabled] {
+  opacity: 0.5;
+  background: var(--accent, #2b5aed);
+  color: #fff;
+}
+
+/* ── M3 FR-20: FSRS review view ──────────────────────────────────────── */
+.tab-count.due { background: var(--accent, #2b5aed); color: #fff; }
+.review-panel { padding: 14px; }
+.review-head { margin-bottom: 14px; }
+.review-progress-line {
+  display: flex; justify-content: space-between; gap: 8px;
+  font-size: 11.5px; color: var(--text-2, #646a73); margin-bottom: 7px;
+}
+.review-progress-track {
+  height: 5px; border-radius: 3px; overflow: hidden;
+  background: var(--border, rgba(0,0,0,.1));
+}
+.review-progress-fill {
+  height: 100%; background: var(--accent, #2b5aed);
+  border-radius: 3px; transition: width .25s ease;
+}
+.review-card {
+  border: 1px solid var(--border, rgba(0,0,0,.12));
+  border-radius: 12px; padding: 22px 18px; text-align: center;
+  background: var(--surface, #fff);
+}
+.review-word { font-size: 30px; font-weight: 800; line-height: 1.2; word-break: break-word; }
+.review-phonetic { font-size: 13px; color: var(--text-3, #9a968e); margin-top: 5px; }
+.review-meaning {
+  font-size: 14.5px; color: var(--text, #1c1b19); line-height: 1.65;
+  margin: 16px auto 0; max-height: 120px; overflow: auto; text-align: left;
+}
+.review-example {
+  font-size: 12.5px; color: var(--text-2, #5f5c56); font-style: italic;
+  margin-top: 10px; text-align: left; line-height: 1.5;
+}
+.review-context {
+  font-size: 12px; color: var(--text-3, #9a968e); text-align: left;
+  margin-top: 12px; padding: 8px 10px; border-radius: 7px;
+  background: var(--bg, #f5f4f1); line-height: 1.5;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.review-source { font-size: 11px; color: var(--text-3, #9a968e); margin-top: 14px; }
+.review-link {
+  display: inline-block; margin: 10px 5px 0; padding: 0; border: 0;
+  background: none; color: var(--accent-text, #c63d28); font-size: 12px; cursor: pointer;
+}
+.review-link:hover { text-decoration: underline; }
+.review-feedback {
+  margin: 14px 0 0; padding: 9px 12px; border-radius: 8px;
+  background: var(--accent-soft, rgba(229,83,61,.12)); color: var(--accent-text, #c63d28);
+  font-size: 12.5px; line-height: 1.5;
+}
+.review-grades { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 18px; }
+.review-grade {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 11px 4px; border-radius: 9px; cursor: pointer;
+  border: 1px solid var(--border, rgba(0,0,0,.14));
+  background: var(--surface, #fff); color: var(--text, #1c1b19);
+  transition: transform .1s ease, background .15s ease;
+}
+.review-grade:hover:not(:disabled) { transform: translateY(-2px); }
+.review-grade:disabled { opacity: .55; cursor: default; }
+.review-grade .grade-label { font-size: 13px; font-weight: 700; }
+.review-grade .grade-hint { font-size: 10.5px; color: var(--text-3, #9a968e); }
+.review-grade.grade-good { border-color: #0a7f5a; color: #0a7f5a; }
+.review-grade.grade-good:hover:not(:disabled) { background: #eafaf4; }
+.review-grade.grade-hard { border-color: #b26a00; color: #b26a00; }
+.review-grade.grade-hard:hover:not(:disabled) { background: #fff7e6; }
+.review-grade.grade-again { border-color: #c0392b; color: #c0392b; }
+.review-grade.grade-again:hover:not(:disabled) { background: #fdecea; }
+.review-footnote {
+  font-size: 10.5px; color: var(--text-3, #9a968e); text-align: center;
+  margin-top: 14px; line-height: 1.5;
+}
+.review-empty {
+  padding: 48px 22px; text-align: center; color: var(--text-2, #5f5c56);
+}
+.review-empty-icon { font-size: 40px; margin-bottom: 12px; }
+.review-empty-title { font-size: 16px; font-weight: 700; color: var(--text, #1c1b19); margin: 0 0 8px; }
+.review-empty-sub { font-size: 12.5px; line-height: 1.6; margin: 0 0 18px; }
+.review-restart {
+  padding: 8px 18px; border-radius: 8px; border: 0; cursor: pointer;
+  background: var(--accent, #2b5aed); color: #fff; font-size: 12.5px; font-weight: 600;
 }

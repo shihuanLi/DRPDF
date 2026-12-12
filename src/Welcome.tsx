@@ -3,6 +3,7 @@ import { clearRecent, listRecent, removeRecent, type RecentFile } from "./recent
 import { Icon } from "./icons";
 import { keys } from "./platform";
 import { formatBytes } from "./Dialogs";
+import { useT } from "./i18n";
 import { updateSummary } from "./updates";
 
 function timeAgo(t: number) {
@@ -65,6 +66,7 @@ interface Props {
 }
 
 export function Welcome({ active, onPick, onOpenUrl, onOpenRecent, onSample, loading }: Props) {
+  const t = useT();
   const [recent, setRecent] = useState<RecentFile[]>([]);
   const [recentError, setRecentError] = useState<string | null>(null);
   const [version, setVersion] = useState<string | null>(null);
@@ -92,8 +94,8 @@ export function Welcome({ active, onPick, onOpenUrl, onOpenRecent, onSample, loa
     <div className="welcome">
       <div className="welcome-inner">
         <div className="hero">
-          <h1>Read beautifully.</h1>
-          <p>A calm, fast PDF reader. Your files never leave this device.</p>
+          <h1>{t("Read beautifully.")}</h1>
+          <p>{t("A calm, fast PDF reader. Your files never leave this device.")}</p>
         </div>
 
         <button className="dropzone" onClick={onPick} disabled={loading}>
@@ -101,26 +103,26 @@ export function Welcome({ active, onPick, onOpenUrl, onOpenRecent, onSample, loa
             <Icon name={loading ? "file" : "upload"} size={26} />
           </div>
           <div className="dropzone-text">
-            <strong>{loading ? "Opening…" : "Open a PDF"}</strong>
-            <span>{window.folioDesktop ? "Drop a PDF, a Word document, a link, or a webpage anywhere, or click to browse"
-              : "Drop a PDF, a link, or a webpage anywhere, or click to browse"}</span>
+            <strong>{loading ? t("Opening…") : t("Open a PDF")}</strong>
+            <span>{window.folioDesktop ? t("Drop a PDF, a Word document, a link, or a webpage anywhere, or click to browse")
+              : t("Drop a PDF, a link, or a webpage anywhere, or click to browse")}</span>
           </div>
           <kbd>{keys("Ctrl O")}</kbd>
         </button>
 
         <div className="welcome-links">
           <button className="link" onClick={onOpenUrl} disabled={loading}>
-            <Icon name="link" size={15} /> Open from URL
+            <Icon name="link" size={15} /> {t("Open from URL")}
           </button>
           <button className="link" onClick={onSample}>
-            <Icon name="book" size={15} /> Try a sample document
+            <Icon name="book" size={15} /> {t("Try a sample document")}
           </button>
         </div>
 
         {recent.length > 0 && (
           <section className="recent">
             <div className="recent-head">
-              <h3>Recent</h3>
+              <h3>{t("Recent")}</h3>
               <button
                 className="link"
                 onClick={async () => {
@@ -129,7 +131,7 @@ export function Welcome({ active, onPick, onOpenUrl, onOpenRecent, onSample, loa
                   catch { setRecentError("Couldn’t clear recent files and recognized text. Please try again."); }
                 }}
               >
-                Clear all
+                {t("Clear all")}
               </button>
             </div>
             {recentError && <p role="alert">{recentError}</p>}
@@ -145,12 +147,12 @@ export function Welcome({ active, onPick, onOpenUrl, onOpenRecent, onSample, loa
                   <div className="recent-meta">
                     <strong title={f.name}>{f.name.replace(/\.pdf$/i, "")}</strong>
                     <span>
-                      {timeAgo(f.openedAt)} · {f.pages} {f.pages === 1 ? "page" : "pages"} · {formatBytes(f.size)}
+                      {timeAgo(f.openedAt)} · {f.pages} {f.pages === 1 ? t("page") : t("pages")} · {formatBytes(f.size)}
                     </span>
                   </div>
                   <button
                     className="recent-remove"
-                    title="Remove from recent"
+                    title={t("Remove from recent")}
                     onClick={(e) => {
                       e.stopPropagation();
                       forget(f.id);

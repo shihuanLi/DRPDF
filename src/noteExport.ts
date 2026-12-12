@@ -6,8 +6,10 @@ export function notesMarkdown(name: string, { note, marks, bookmarkedPages }: Ma
   if (note.trim()) lines.push(note.trim(), "");
   for (const mark of marks) {
     const page = `p. ${mark.page + 1}`;
-    if (mark.type === "highlight") {
-      lines.push(`> ${mark.text.replace(/\n+/g, " ")} (${page})`);
+    if (mark.type === "highlight" || mark.type === "underline") {
+      const prefix = mark.type === "underline" ? "~~" : "";
+      const suffix = mark.type === "underline" ? "~~" : "";
+      lines.push(`> ${prefix}${mark.text.replace(/\n+/g, " ")}${suffix} (${page})`);
       if (mark.note) lines.push("", mark.note);
       lines.push("");
     } else if (mark.type === "freetext" && mark.text) {

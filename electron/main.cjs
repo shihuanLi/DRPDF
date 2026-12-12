@@ -13,6 +13,7 @@ const { csp } = require("./csp.cjs");
 const { WORD_FILE, openWord } = require("./convert.cjs");
 const { defaultPaper } = require("./paper.cjs");
 const { registerPrinting } = require("./printing.cjs");
+const dictionary = require("./dictionary.cjs");
 const { MAX_DOCUMENT_BYTES, checkDiskPath, resolvePath, readRegular } = require("./document-files.cjs");
 
 if (!app.isPackaged && process.env.FOLIO_TEST_USER_DATA) app.setPath("userData", process.env.FOLIO_TEST_USER_DATA);
@@ -607,6 +608,7 @@ if (!app.requestSingleInstanceLock()) {
 
     ai.register(handle, (channel, payload) => win?.webContents.send(channel, payload), { confirmLocal: (url, addresses) => confirmLocalAddress(url, addresses) });
     registerPrinting(handle, () => win);
+    dictionary.register(handle);
 
     handle("folio:ready", () => {
       rendererReady = true;

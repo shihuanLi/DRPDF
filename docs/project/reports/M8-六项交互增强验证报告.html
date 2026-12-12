@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M8 六项交互增强验证报告 · Folio PDF 精读工具</title>
+<style>
+  :root { --ink:#1c1b19; --muted:#5f5c56; --line:#e6e3dd; --bg:#faf9f6; --card:#fff; --accent:#c2412a; --ok:#1d7a4c; --warn:#a8641a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; }
+  .wrap { max-width:1080px; margin:0 auto; padding:42px 28px 80px; }
+  h1 { font-size:28px; margin:0 0 8px; letter-spacing:-.02em; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:30px; }
+  .lead { background:#fff5f2; border:1px solid #f2d6cf; border-left:4px solid var(--accent); border-radius:10px; padding:16px 20px; margin-bottom:28px; }
+  .lead b { color:var(--accent); }
+  h2 { font-size:18px; margin:34px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  h3 { font-size:15px; margin:22px 0 8px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; margin:12px 0 18px; }
+  th,td { padding:10px 12px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:#f3f1ec; font-size:12.5px; color:var(--muted); font-weight:600; white-space:nowrap; }
+  tr:last-child td { border-bottom:none; }
+  code { background:#f2f0ec; padding:1px 5px; border-radius:4px; font:12px/1.5 "Cascadia Code",Consolas,monospace; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:20px; font-size:11.5px; font-weight:600; }
+  .t-ok { background:#e6f4ec; color:var(--ok); }
+  .t-fix { background:#fdece8; color:var(--accent); }
+  .t-new { background:#eaf0fb; color:#345aa8; }
+  .box { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 20px; margin:12px 0; }
+  .box p { margin:6px 0; }
+  .flow { font:12.5px/1.8 Consolas,monospace; background:#1e1e1e; color:#e8e8e8; padding:14px 16px; border-radius:8px; overflow-x:auto; white-space:pre; }
+  .k { color:#8fd3ff; } .v { color:#f0b472; } .c { color:#8a9a8a; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .shots img { width:100%; border:1px solid var(--line); border-radius:8px; display:block; }
+  .shots figcaption { font-size:12px; color:var(--muted); margin-top:6px; }
+  ul { margin:6px 0 10px; padding-left:22px; }
+  li { margin:3px 0; }
+  .note { border-left:3px solid var(--warn); background:#fff9ee; padding:10px 14px; border-radius:0 8px 8px 0; margin:12px 0; font-size:13px; }
+  .pass { color:var(--ok); font-weight:600; }
+  footer { margin-top:44px; padding-top:16px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+  @media (max-width:760px) { .grid { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>M8 六项交互增强验证报告</h1>
+<div class="sub">Folio PDF 精读工具 · 源码版（未打包）· 2026-12-12 23:35 · 承接 M1–M7</div>
+
+<div class="lead">
+<b>结论：</b>你提出的 6 项 M8 反馈全部落地。下划线从高亮中彻底独立（专属工具 / 快捷键 U / 独立色板）；
+句子面板支持单击自动翻译并可加入生词本；新增<span>按需触发</span>的句子结构分析（主干 / 从句 / 介词短语 / 非谓语）；
+英文原文在面板中完整显示不再被截断；移除了红框里多余的逐词拼接行；新增翻译快捷键 <code>Ctrl+Shift+T</code>。
+类型检查干净、单测 <b>314/314</b>、真实 Electron 窗口端到端 <b>21/21</b>（源码级断言 10 项 + 真实窗口 11 项）。
+</div>
+
+<h2>一、逐条交付（对照你的 6 条反馈）</h2>
+<table>
+<tr><th>#</th><th>你的反馈</th><th>处理与改动</th><th>验证结果</th></tr>
+<tr>
+  <td>1</td>
+  <td>下划线功能要和高亮分开</td>
+  <td>新增独立 <code>underline</code> 工具（快捷键 U、专属图标、独立色板 <code>UNDERLINES</code>）；由于 pdf.js 无原生下划线编辑器，复用 HIGHLIGHT 模式，但在 <code>markup.ts</code> 用 <code>forceUnderline</code> 标志把新建标注标成 <code>type:"underline"</code>。选区弹出层也拆出「仅划线」按钮和独立颜色。</td>
+  <td><span class="tag t-new">新功能</span> 真实工具栏出现 Underline (U) 按钮；独立色板 / 标记逻辑源码断言通过</td>
+</tr>
+<tr>
+  <td>2</td>
+  <td>选左侧面板模式时，希望单击就能自动翻译，且缺少「加入 vocabulary」</td>
+  <td>新增统一入口 <code>translateSelection()</code>：弹出层「翻译」按钮与 <code>Ctrl+Shift+T</code> 共用同一条「离线逐词 + AI 整句」链路，单击选中即触发。句子卡底部保留「存入句库并划线」按钮（<code>onSave=saveSentence</code>），单词卡 docked 模式带「加入生词本」按钮；单击新词时自动收起旧句子卡，避免遮蔽。</td>
+  <td><span class="tag t-fix">已修复</span> 单击翻译入口 + onSave 源码断言通过；左侧面板模式可开启并记忆</td>
+</tr>
+<tr>
+  <td>3</td>
+  <td>增加识别完整句子结构的功能（从句、介宾等），放到左侧框，可选 / 可折叠</td>
+  <td>新增 IPC <code>folio:ai-analyze</code>（复用已连接的 AI 供应商，专用语法分析 prompt，要求输出主干 / 从句 / 介词短语 / 非谓语 / 难句提示），渲染层 <code>aiAnalyzeSentence()</code> + <code>runAiStructure()</code>，句子卡内新增默认折叠的 <code>&lt;details class="sc-structure-details"&gt;</code>。<b>按需触发，不在每次翻译时自动执行。</b></td>
+  <td><span class="tag t-new">新功能</span> IPC 全链路注册通过；折叠区默认折叠 / 样式生效；真实窗口验证无渲染异常</td>
+</tr>
+<tr>
+  <td>4</td>
+  <td>面板上英文显示不全</td>
+  <td><code>.sc-source</code> 去掉 <code>max-height:44px</code> 与 <code>overflow:hidden</code>，改为 <code>white-space:pre-wrap</code> + 面板整体滚动，长句完整显示。</td>
+  <td><span class="tag t-fix">已修复</span> 真实 CSS 测得 max-height=none / overflow=visible，227 字符长句完整</td>
+</tr>
+<tr>
+  <td>5</td>
+  <td>红框逐词拼接多余，可与第 3 项结合</td>
+  <td>删除句子卡里冗余的 <code>sc-result</code> 逐词拼接行；逐词释义收进可折叠 <code>sc-gloss-details</code>，与句子结构折叠区并列，面板更清爽。</td>
+  <td><span class="tag t-fix">已修复</span> 源码与真实 DOM 均确认不再渲染 sc-result</td>
+</tr>
+<tr>
+  <td>6</td>
+  <td>翻译可以加个快捷键</td>
+  <td>新增 <code>Ctrl+Shift+T</code>（Mac 为 Cmd+Shift+T）翻译当前选中句子到左侧面板，与 <code>Ctrl+T</code>（新标签）互斥；快捷键表同步更新。</td>
+  <td><span class="tag t-new">新功能</span> 快捷键分支源码断言通过；快捷键表含 Underline(U) / Translate(Ctrl Shift T)</td>
+</tr>
+</table>
+
+<h2>二、关键设计说明</h2>
+
+<h3>2.1 下划线为何复用高亮编辑器</h3>
+<div class="box">
+<p>pdf.js 的 annotation editor 没有独立的「下划线」类型，只有 HIGHLIGHT。实现方式是：</p>
+<div class="flow"><span class="c">// 工具类型与参数</span>
+<span class="k">Tool</span> = "select" | "highlight" | <span class="v">"underline"</span> | "ink" | ...
+<span class="k">TOOLS[underline]</span> → editor mode = HIGHLIGHT, <span class="v">key = "U"</span>
+
+<span class="c">// App.tsx：工具激活时把标志传给 markup</span>
+markupRef.current.<span class="k">forceUnderline</span> = (tool === "underline")
+
+<span class="c">// markup.ts：新建标注时决定 type</span>
+<span class="k">type</span> = previous?.type === "underline" || editor.__folioUnderline
+        || (this.forceUnderline &amp;&amp; isNew &amp;&amp; pdfType === "highlight")
+        ? <span class="v">"underline"</span> : pdfType</div>
+<p>因此下划线有独立的颜色、图标、快捷键和持久化类型，视觉与行为都与高亮分开；重新打开 PDF 时仍能按 <code>type:"underline"</code> 正确还原。</p>
+</div>
+
+<h3>2.2 结构分析：按需，不自动</h3>
+<div class="note">
+每次翻译都做结构分析会显著增加 token 消耗与等待时间。因此结构分析做成<span>默认折叠 + 手动点「分析句子结构」才请求</span>的按钮；普通翻译链接（M7 的 AI 整句译文）完全不触发它。快捷路径：<code>translateSelection()</code> → 面板 → 展开「句子结构分析」→ 分析。
+</div>
+<div class="flow"><span class="c">// 主进程 prompt 要求的结构（electron/ai.cjs）</span>
+1) 主干：主语 / 谓语 / 宾语 / 表语 + 裸主干
+2) 从句：定语从句 / 名词性从句 / 状语从句 + 引导词 + 修饰对象
+3) 介词短语：逐一列出 + 修饰对象
+4) 非谓语：不定式 / -ing / -ed 及其作用
+5) 难句提示：一句话点出最绕的地方（<span class="k">不翻译整句</span>）</div>
+
+<h3>2.3 单击翻译的统一入口</h3>
+<div class="box">
+<p>两条交互路径汇合到同一个 <code>translateSelection(info)</code>，确保行为一致：</p>
+<ul>
+<li>选中句子 → 弹出层点「翻译」按钮 → <code>onTranslate={() =&gt; translateSelection(selection)}</code></li>
+<li>选中句子 → <code>Ctrl+Shift+T</code>（select 工具下）→ <code>translateSelection(selection)</code></li>
+</ul>
+<p>调用后同时启动离线逐词释义（<code>translateSentence</code>）与 AI 整句译文（<code>aiTranslationReady()</code> → <code>runAiTranslation</code>）；单击新词时 <code>setSentenceCard(null)</code> 收起旧句子卡，避免两个卡片互相遮挡。</p>
+</div>
+
+<h2>三、验证证据</h2>
+<h3>3.1 构建与单测</h3>
+<table>
+<tr><th>检查项</th><th>命令</th><th>结果</th></tr>
+<tr><td>TypeScript 类型检查</td><td><code>tsc --noEmit</code></td><td class="pass">干净通过（0 error）</td></tr>
+<tr><td>生产构建</td><td><code>vite build</code></td><td class="pass">成功，3.75s</td></tr>
+<tr><td>单元测试</td><td><code>vitest run</code></td><td class="pass">24 文件 / 314 例全通过</td></tr>
+</table>
+
+<h3>3.2 真实 Electron 窗口端到端（21/21）</h3>
+<table>
+<tr><th>类别</th><th>验证点</th><th>结果</th></tr>
+<tr><td rowspan="10">源码级断言</td><td>S1 下划线独立工具类型与 U 按钮</td><td class="pass">PASS</td></tr>
+<tr><td>S2 独立色板 UNDERLINES</td><td class="pass">PASS</td></tr>
+<tr><td>S3 markup forceUnderline 标记</td><td class="pass">PASS</td></tr>
+<tr><td>S4 选区层独立划线按钮</td><td class="pass">PASS</td></tr>
+<tr><td>S5 folio:ai-analyze IPC 全链路</td><td class="pass">PASS</td></tr>
+<tr><td>S6 移除冗余 sc-result 拼接</td><td class="pass">PASS</td></tr>
+<tr><td>S7 sc-source 去截断</td><td class="pass">PASS</td></tr>
+<tr><td>S8 快捷键表新增项</td><td class="pass">PASS</td></tr>
+<tr><td>S9 Ctrl+Shift+T 与 Ctrl+T 互斥</td><td class="pass">PASS</td></tr>
+<tr><td>S10 单击翻译入口 + onSave</td><td class="pass">PASS</td></tr>
+<tr><td rowspan="11">真实窗口</td><td>01 Electron 启动 + CDP</td><td class="pass">PASS</td></tr>
+<tr><td>02 加载 app://folio</td><td class="pass">PASS</td></tr>
+<tr><td>03 阅读器 iframe 挂载</td><td class="pass">PASS</td></tr>
+<tr><td>04 词典桥回归（kernel）</td><td class="pass">PASS</td></tr>
+<tr><td>05 工具栏 Underline (U) 按钮</td><td class="pass">PASS</td></tr>
+<tr><td>06 folio:ai-analyze IPC 已注册</td><td class="pass">PASS</td></tr>
+<tr><td>07 英文完整显示（227 字符长句）</td><td class="pass">PASS</td></tr>
+<tr><td>08 结构折叠区默认折叠 + 样式</td><td class="pass">PASS</td></tr>
+<tr><td>09 无 sc-result 拼接行</td><td class="pass">PASS</td></tr>
+<tr><td>10 左侧面板模式开启并记忆</td><td class="pass">PASS</td></tr>
+<tr><td>11 全程无渲染异常</td><td class="pass">PASS</td></tr>
+</table>
+
+<div class="note">
+说明：结构分析 IPC 探测在未配置供应商时返回业务错误「Connect DeepSeek in Settings」，而非「No handler registered」——这正证明 handler 已正确注册并可执行到业务逻辑。真实整句译文 / 结构分析内容需要你在「设置 → Ask AI」连接 DeepSeek 等供应商后才会返回，本次无 API key 环境下验证的是链路与 UI 结构，未联网调用真实模型。
+</div>
+
+<h2>四、界面截图</h2>
+<div class="shots">
+<figure>
+  <img src="m8-shots/m8-reader.png" alt="M8 阅读器界面">
+  <figcaption>图 1 · 真实阅读器：工具栏 Select / Highlight / Underline / Draw / Text / Eraser / Sign 各自独立，下划线已是单独按钮（U）；左侧面板 Pages / Outline / Vocabulary / Sentences / Review 齐全，PDF 正常渲染。</figcaption>
+</figure>
+</div>
+
+<h2>五、涉及的源码文件</h2>
+<table>
+<tr><th>文件</th><th>改动</th></tr>
+<tr><td><code>src/App.tsx</code></td><td>underline 工具/色板、forceUnderline、translateSelection、runAiStructure、Ctrl+Shift+T、收起旧卡</td></tr>
+<tr><td><code>src/markup.ts</code></td><td>forceUnderline 标志与 type 判定</td></tr>
+<tr><td><code>src/Selection.tsx</code></td><td>独立划线按钮与下划线色板传参</td></tr>
+<tr><td><code>src/WordCard.tsx</code></td><td>SentenceCard 结构分析折叠区、移除 sc-result 拼接</td></tr>
+<tr><td><code>src/aiTranslate.ts</code> / <code>src/desktop.d.ts</code></td><td>aiAnalyzeSentence、analyze 类型声明</td></tr>
+<tr><td><code>electron/ai.cjs</code> / <code>electron/preload.cjs</code></td><td>folio:ai-analyze handler 与桥接</td></tr>
+<tr><td><code>src/i18n.ts</code> / <code>src/Dialogs.tsx</code></td><td>M8 中英文案、快捷键表</td></tr>
+<tr><td><code>src/reading-tools.css</code></td><td>sc-source 去截断、结构分析折叠样式</td></tr>
+<tr><td><code>verify-m8-browser.mjs</code> / <code>m8-shots/</code></td><td>本次端到端验证脚本与截图</td></tr>
+</table>
+
+<footer>
+Folio PDF 精读工具 · M8 六项交互增强验证报告 · 生成于 2026-12-12 23:35 · 源码版（未打包）· 验证脚本：verify-m8-browser.mjs（21/21）
+</footer>
+
+</div>
+</body>
+</html>

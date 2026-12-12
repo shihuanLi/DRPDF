@@ -22,9 +22,11 @@
     "test:thumbnails": "node scripts/test-thumbnails.mjs"
   },
   "dependencies": {
+    "ecdict": "^0.0.4",
     "electron-updater": "^6.8.11",
     "jszip": "^3.10.2",
-    "mammoth": "^1.13.0"
+    "mammoth": "^1.13.0",
+    "ts-fsrs": "^5.4.2"
   },
   "devDependencies": {
     "@embedpdf/pdfium": "2.15.1",

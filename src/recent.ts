@@ -17,6 +17,8 @@ const LEGACY = "recentByName";
 const NOTES = "notes";
 const AI = "ai";
 export const OCR = "ocr";
+export const VOCABULARY = "vocabulary";
+export const SENTENCES = "sentences";
 const MAX_RECENT = 8;
 /** Bigger files aren't kept in Recent: each entry stores the whole PDF, so a few 300 MB downloads would be gigabytes of copies on disk. */
 export const MAX_RECENT_FILE_BYTES = 50 * 1024 * 1024;
@@ -25,7 +27,7 @@ let connection: Promise<IDBDatabase> | null = null;
 export function openFolioDatabase(): Promise<IDBDatabase> {
   if (connection) return connection;
   connection = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 7);
+    const req = indexedDB.open(DB_NAME, 8);
     req.onupgradeneeded = event => {
       const database = req.result;
       // Older cards can pair one file's preview and position with another file's bytes.
@@ -39,6 +41,18 @@ export function openFolioDatabase(): Promise<IDBDatabase> {
       if (!database.objectStoreNames.contains("versions")) database.createObjectStore("versions", { keyPath: "id" }).createIndex("byFamily", ["family", "number"], { unique: true });
       if (!database.objectStoreNames.contains("versionPdfs")) database.createObjectStore("versionPdfs");
       if (!database.objectStoreNames.contains("clearGenerations")) database.createObjectStore("clearGenerations");
+      // M2: self-built vocabulary and sentence collection (stores declared here; API lives in collection.ts).
+      if (!database.objectStoreNames.contains(VOCABULARY)) {
+        const s = database.createObjectStore(VOCABULARY, { keyPath: "id" });
+        s.createIndex("byWord", "word", { unique: true });
+        s.createIndex("byDoc", "docId");
+        s.createIndex("byCreated", "createdAt");
+      }
+      if (!database.objectStoreNames.contains(SENTENCES)) {
+        const s = database.createObjectStore(SENTENCES, { keyPath: "id" });
+        s.createIndex("byDoc", "docId");
+        s.createIndex("byCreated", "createdAt");
+      }
     };
     req.onsuccess = () => {
       const database = req.result;
@@ -208,7 +222,7 @@ export async function removeRecent(id: string) {
 
 export interface StoredMark {
   id: string;
-  type: "highlight" | "ink" | "freetext";
+  type: "highlight" | "underline" | "ink" | "freetext";
   shape?: import("./shapes").Shape;
   page: number; // 0-based
   text: string;

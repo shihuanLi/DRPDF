@@ -1,0 +1,210 @@
+{
+  "layout": {
+    "win": {
+      "w": 1362,
+      "h": 816
+    },
+    "app": {
+      "w": 1362,
+      "h": 816,
+      "top": 0,
+      "left": 0,
+      "scrollTop": 0,
+      "scrollHeight": 816,
+      "clientHeight": 816,
+      "overflowY": "visible",
+      "minHeight": "0px",
+      "flex": "0 1 auto",
+      "position": "static",
+      "zIndex": "auto",
+      "pointerEvents": "auto",
+      "display": "flex"
+    },
+    "body": {
+      "w": 1362,
+      "h": 764,
+      "top": 52,
+      "left": 0,
+      "scrollTop": 0,
+      "scrollHeight": 764,
+      "clientHeight": 764,
+      "overflowY": "visible",
+      "minHeight": "0px",
+      "flex": "1 1 0%",
+      "position": "relative",
+      "zIndex": "auto",
+      "pointerEvents": "auto",
+      "display": "flex"
+    },
+    "sidebar": {
+      "w": 264,
+      "h": 764,
+      "top": 52,
+      "left": 0,
+      "scrollTop": 0,
+      "scrollHeight": 762,
+      "clientHeight": 762,
+      "overflowY": "visible",
+      "minHeight": "0px",
+      "flex": "0 0 auto",
+      "position": "relative",
+      "zIndex": "auto",
+      "pointerEvents": "auto",
+      "display": "flex"
+    },
+    "tabs": {
+      "w": 262,
+      "h": 116,
+      "top": 58,
+      "left": 1,
+      "scrollTop": 0,
+      "scrollHeight": 116,
+      "clientHeight": 116,
+      "overflowY": "visible",
+      "minHeight": "auto",
+      "flex": "0 1 auto",
+      "position": "static",
+      "zIndex": "auto",
+      "pointerEvents": "auto",
+      "display": "grid"
+    },
+    "filter": {
+      "w": 102,
+      "h": 26,
+      "top": 174,
+      "left": 11,
+      "scrollTop": 0,
+      "scrollHeight": 24,
+      "clientHeight": 24,
+      "overflowY": "visible",
+      "minHeight": "auto",
+      "flex": "0 1 auto",
+      "position": "static",
+      "zIndex": "auto",
+      "pointerEvents": "auto",
+      "display": "flex"
+    },
+    "scroll": {
+      "w": 262,
+      "h": 566,
+      "top": 203,
+      "left": 1,
+      "scrollTop": 0,
+      "scrollHeight": 19740,
+      "clientHeight": 566,
+      "overflowY": "auto",
+      "minHeight": "0px",
+      "flex": "1 1 0%",
+      "position": "static",
+      "zIndex": "auto",
+      "pointerEvents": "auto",
+      "display": "block"
+    },
+    "thumbs": {
+      "w": 252,
+      "h": 19710,
+      "top": 209,
+      "left": 1,
+      "scrollTop": 0,
+      "scrollHeight": 19710,
+      "clientHeight": 19710,
+      "overflowY": "visible",
+      "minHeight": "0px",
+      "flex": "0 1 auto",
+      "position": "static",
+      "zIndex": "auto",
+      "pointerEvents": "auto",
+      "display": "flex"
+    },
+    "organize": {
+      "w": 262,
+      "h": 41,
+      "top": 769,
+      "left": 1,
+      "scrollTop": 0,
+      "scrollHeight": 40,
+      "clientHeight": 40,
+      "overflowY": "visible",
+      "minHeight": "auto",
+      "flex": "0 1 auto",
+      "position": "static",
+      "zIndex": "auto",
+      "pointerEvents": "auto",
+      "display": "flex"
+    },
+    "translation": null,
+    "thumbCount": 7,
+    "active": [
+      "1"
+    ],
+    "dock": null,
+    "tool": "select",
+    "focus": false,
+    "sidebarOpen": true,
+    "translationOpen": false,
+    "selection": "",
+    "bodyScroll": {
+      "scrollTop": 0,
+      "scrollHeight": 816,
+      "clientHeight": 816
+    }
+  },
+  "scroll": {
+    "before": 0,
+    "after": 700,
+    "settled": 700,
+    "moved": 700,
+    "page": null,
+    "renderedPages": [
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "10"
+    ],
+    "scrollGeom": {
+      "scrollHeight": 19740,
+      "clientHeight": 566
+    }
+  },
+  "clickThumb": {
+    "activeBefore": "78",
+    "clicked": "73",
+    "activeAfter": "73",
+    "pageAfter": null
+  },
+  "wordClick": {
+    "spanCount": 6,
+    "candidates": [],
+    "attempts": []
+  },
+  "errors": [],
+  "deepScroll": {
+    "scrollTop": 16700,
+    "rendered": [
+      "73",
+      "74",
+      "75",
+      "76",
+      "77",
+      "78",
+      "79",
+      "80",
+      "81",
+      "82",
+      "83"
+    ]
+  },
+  "deepClick": {
+    "clicked": "78",
+    "activeAfter": "78"
+  },
+  "afterDragThenClick": {
+    "ran": false
+  }
+}

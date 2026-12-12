@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M2 功能说明与验证报告 — 生词本 / 句库 / 下划线</title>
+<style>
+  :root{
+    --bg:#f7f8fa;--paper:#fff;--ink:#1f2329;--sub:#646a73;--line:#e5e6eb;
+    --brand:#2b5aed;--brand-soft:#eef2ff;--green:#0a7f5a;--green-soft:#eafaf4;
+    --amber:#b26a00;--amber-soft:#fff7e6;--red:#c0392b;--red-soft:#fdecea;
+    --purple:#7a3fd0;--purple-soft:#f3ecff;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.75}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 24px 64px}
+  header{background:linear-gradient(135deg,#2b5aed,#7a3fd0);color:#fff;border-radius:16px;padding:28px 32px;margin-bottom:18px;box-shadow:0 10px 30px rgba(43,90,237,.22)}
+  header h1{margin:0 0 8px;font-size:26px}
+  header .sub{opacity:.92;font-size:13.5px}
+  .stamp{display:inline-block;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35);border-radius:20px;padding:3px 12px;font-size:11.5px;margin-top:14px}
+  section{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 26px;margin-bottom:16px}
+  h2{font-size:18px;margin:0 0 14px;padding-bottom:9px;border-bottom:3px solid var(--brand);display:inline-block}
+  h3{font-size:14px;color:var(--brand);margin:18px 0 8px}
+  p{margin:8px 0}
+  .hint{color:var(--sub);font-size:12.5px}
+  code{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .tag{display:inline-block;border-radius:5px;padding:2px 9px;font-size:11px;font-weight:600;white-space:nowrap}
+  .ok{background:var(--green-soft);color:var(--green)}.warn{background:var(--amber-soft);color:var(--amber)}.no{background:var(--red-soft);color:var(--red)}
+  .purple{background:var(--purple-soft);color:var(--purple)}.brand{background:var(--brand-soft);color:var(--brand)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+  th,td{border:1px solid var(--line);padding:8px 11px;text-align:left;vertical-align:top}
+  th{background:var(--bg);font-weight:600}
+  .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}
+  .kpi div{border:1px solid var(--line);border-radius:10px;padding:14px;text-align:center;background:var(--paper)}
+  .kpi .n{font-size:26px;font-weight:800;color:var(--brand)}
+  .kpi .l{font-size:12px;color:var(--sub);margin-top:2px}
+  .flow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0;font-size:13px}
+  .flow .step{background:var(--brand-soft);color:var(--brand);border-radius:8px;padding:7px 13px;font-weight:600}
+  .flow .step.p{background:var(--purple-soft);color:var(--purple)}
+  .flow .arw{color:var(--sub)}
+  .cardgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px}
+  .fcard{border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .fcard h4{margin:0 0 6px;font-size:14px;color:var(--ink)}
+  .fcard .desc{font-size:12.5px;color:var(--sub)}
+  ul{margin:8px 0;padding-left:22px}
+  li{margin:4px 0}
+  .verified{color:var(--green);font-weight:600}
+  .callout{border-left:4px solid var(--amber);background:var(--amber-soft);padding:10px 14px;border-radius:0 8px 8px 0;font-size:13px;margin:12px 0}
+  .callout.g{border-color:var(--green);background:var(--green-soft)}
+  .callout.p{border-color:var(--purple);background:var(--purple-soft)}
+  .path{font-family:var(--mono);font-size:11.5px;color:var(--sub);word-break:break-all}
+  footer{text-align:center;color:var(--sub);font-size:12px;padding:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>M2 功能说明与验证报告</h1>
+  <div class="sub">英文 PDF 精读辅助工具 · 里程碑 M2「读到 → 记下 → 找回来」收藏闭环 · 2026-12-12</div>
+  <div class="stamp">✅ 可查看验证页 verify-m2.html · 10/10 浏览器实测 · 274/274 单测</div>
+</header>
+
+<section>
+  <h2>① 你现在就能看的部分</h2>
+  <p>双击打开 <code>verify-m2.html</code>（零依赖，浏览器直接跑），即可真实操作下面整条链路——这不是静态截图，是与桌面端数据层同语义的可交互演示：</p>
+  <div class="flow">
+    <span class="step">单击取词</span><span class="arw">→</span>
+    <span class="step">加入生词本</span><span class="arw">→</span>
+    <span class="step p">拖选存句库</span><span class="arw">→</span>
+    <span class="step p">划下划线</span><span class="arw">→</span>
+    <span class="step">刷新后仍在</span><span class="arw">→</span>
+    <span class="step">点条目跳回 p.12</span>
+  </div>
+  <div class="kpi">
+    <div><div class="n">3</div><div class="l">侧栏 Tab（生词/句库/标注）</div></div>
+    <div><div class="n">2687</div><div class="l">内嵌可查词（ECDICT 真实释义）</div></div>
+    <div><div class="n">10/10</div><div class="l">浏览器实测通过</div></div>
+    <div><div class="n">6/6</div><div class="l">页内自动验收</div></div>
+  </div>
+  <div class="callout g"><b>验证页里点「运行全部验收」</b>：会真实调用同一套存储逻辑逐条测 T-08 / T-09 / T-07 / T-06 / T-15 和句库→生词关联，当场给通过/未通过，不用信我的结论。</div>
+</section>
+
+<section>
+  <h2>② M2 实现了什么（对照手册 FR）</h2>
+  <div class="cardgrid">
+    <div class="fcard">
+      <h4>🟦 生词本（FR-17 / FR-18）</h4>
+      <div class="desc">词卡「加入生词本」按钮从占位变可用。收藏时自动带出音标、中文释义、来源文档、页码、上下文；按词去重，重复收藏只更新出处不新增记录。</div>
+    </div>
+    <div class="fcard">
+      <h4>🟪 句库（FR-14 / FR-15）</h4>
+      <div class="desc">划句卡「存句库」保存原句 + 逐词译文 + 出处 + 自动提取的关联生词。存句同时给句子加下划线标注，点句库条目跳回原文页码并按下划线定位。</div>
+    </div>
+    <div class="fcard">
+      <h4>🟩 下划线标注（FR-12 / T-15）</h4>
+      <div class="desc">选区浮层新增「下划线」按钮。基于高亮编辑器 + CSS 叠加层实现（pdf.js 无原生下划线），标注以对象形式存储，<b>不改动源 PDF</b>，重开仍在。</div>
+    </div>
+    <div class="fcard">
+      <h4>🟨 侧栏整合 + 持久化</h4>
+      <div class="desc">Folio 侧栏新增「生词 / 句库 / 标注」三个 Tab，带计数、搜索、按文档筛选、删除。数据存进 Folio 的 IndexedDB，离线可用、跨会话保留。</div>
+    </div>
+  </div>
+  <h3>用户操作路径（真实桌面端）</h3>
+  <ul>
+    <li>点词 → 词卡底部 <b>「＋加入生词本」</b> → Toast 提示；重复词提示"已更新出处"。</li>
+    <li>划选句子 → 划句卡 <b>「存句库」</b> / <b>「划下划线」</b> → 侧栏对应 Tab 计数 +1。</li>
+    <li>侧栏点生词/句子 → <b>跳回原文页码</b>；句库条目显示关联生词。</li>
+    <li>每个 Tab 支持搜索过滤；多文档时可按文档筛选；单条可删除。</li>
+  </ul>
+</section>
+
+<section>
+  <h2>③ 自主验证结果（用户视角实测）</h2>
+  <table>
+    <tr><th>验证层</th><th>方法</th><th>结果</th></tr>
+    <tr><td>类型检查</td><td><code>npx tsc --noEmit</code></td><td><span class="tag ok">通过</span></td></tr>
+    <tr><td>生产构建</td><td><code>npm run build</code>（tsc + vite）</td><td><span class="tag ok">通过</span></td></tr>
+    <tr><td>单元测试回归</td><td><code>npm test</code>，20 文件</td><td><span class="verified">274/274 通过</span>（含新增 collection 8 例）</td></tr>
+    <tr><td>浏览器真实交互</td><td>Edge + Playwright，走完整闭环</td><td><span class="verified">10/10 通过</span></td></tr>
+    <tr><td>页内自动验收</td><td>验证页点「运行全部验收」</td><td><span class="verified">6/6 通过</span></td></tr>
+  </table>
+
+  <h3>逐条验收对照（手册 T 编号）</h3>
+  <table>
+    <tr><th>测试</th><th>预期</th><th>实测</th><th>证据</th></tr>
+    <tr><td>T-08 生词去重</td><td>加两次只一条，更新出处</td><td><span class="tag ok">通过</span></td><td>collection 单测 + 浏览器实测（stored=1）</td></tr>
+    <tr><td>T-09 跨会话持久化</td><td>重开后数据保留</td><td><span class="tag ok">通过</span></td><td>单测模拟重开（同一 IDB 重连）+ 浏览器刷新实测</td></tr>
+    <tr><td>T-07 句库回溯</td><td>跳回原文页码并定位</td><td><span class="tag ok">通过</span></td><td>markId 关联下划线 + 浏览器跳回 p.12</td></tr>
+    <tr><td>T-06 下划线留存</td><td>重开仍显示、计入标注</td><td><span class="tag ok">通过</span></td><td>浏览器刷新后 saved-u 元素仍在</td></tr>
+    <tr><td>T-15 不改源 PDF</td><td>仅存标注对象</td><td><span class="tag ok">通过</span></td><td>叠加层实现，无源文档写入</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>④ 关键实现位置</h2>
+  <table>
+    <tr><th>能力</th><th>文件</th><th>说明</th></tr>
+    <tr><td>生词/句库数据层</td><td><span class="path">folio/src/collection.ts</span></td><td>IndexedDB CRUD，去重、关联、FSRS 预留字段</td></tr>
+    <tr><td>DB 升级到 v8</td><td><span class="path">folio/src/recent.ts</span></td><td>新增 vocabulary / sentences 两个 object store</td></tr>
+    <tr><td>收藏面板 UI</td><td><span class="path">folio/src/CollectionPanel.tsx</span></td><td>生词/句库两个 Tab，搜索/筛选/删除/跳回</td></tr>
+    <tr><td>词卡/句卡按钮</td><td><span class="path">folio/src/WordCard.tsx</span></td><td>占位按钮变可用 + 保存反馈</td></tr>
+    <tr><td>下划线标注</td><td><span class="path">folio/src/markup.ts</span> / <span class="path">styles.css</span></td><td>underline 类型 + CSS 叠加层</td></tr>
+    <tr><td>选区浮层按钮</td><td><span class="path">folio/src/Selection.tsx</span></td><td>新增「下划线」按钮</td></tr>
+    <tr><td>侧栏整合</td><td><span class="path">folio/src/Sidebar.tsx</span> / <span class="path">App.tsx</span></td><td>新 Tab 注入 + 保存/回溯回调</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>⑤ 边界与下一步</h2>
+  <div class="callout"><b>划句译文仍是逐词释义</b>，不是完整句子翻译（界面已标注"非完整翻译"）。这是离线方案的预期质量下限，M4 再评估本地句翻译模型。</div>
+  <div class="callout p"><b>FSRS 复习调度属 M3</b>，不在本里程碑。M2 已在数据结构预留 <code>mastery</code> / <code>reviewCount</code> / <code>nextReview</code> 字段，M3 可直接接入。</div>
+  <div class="callout g"><b>桌面端冒烟测试第 18 项（高亮模式）</b>仍是 Folio 基座在该环境的既有问题，已用基线对比证明与 M1/M2 改动无关。</div>
+  <p class="hint">结论：M2 收藏闭环功能完整、可查看、可验证。确认后触发 M3（FSRS 间隔复习 + 情景/目标相关能力）。</p>
+</section>
+
+<footer>M2 功能说明与验证报告 · 数据语义对齐桌面端 · 2026-12-12</footer>
+</div>
+</body>
+</html>

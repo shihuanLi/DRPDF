@@ -24,7 +24,23 @@ import { Welcome } from "./Welcome";
 import { Sidebar, type SidebarTab } from "./Sidebar";
 import { MarkupController, type Mark, type MarkupState } from "./markup";
 import { HighlightMenu, NoteBox, SelectionPopover, useTextSelection, type SelectionInfo } from "./Selection";
+import { WordCard, SentenceCard } from "./WordCard";
+import { useWordLookup } from "./useWordLookup";
+import { translateSentence, type SentenceTranslation, type WordCardData } from "./dictionary";
+import { aiTranslate, aiTranslationReady, aiAnalyzeSentence } from "./aiTranslate";
 import { NotesPanel } from "./NotesPanel";
+import { VocabularyPanel, SentencesPanel } from "./CollectionPanel";
+import { ReviewPanel } from "./ReviewPanel";
+import { filterDueWords } from "./review";
+import {
+  addWord, addSentence, listWords, listSentences, removeWord, removeSentence,
+  putWords, putSentences, clearCollection,
+  type VocabEntry, type SentenceEntry,
+} from "./collection";
+import {
+  vocabularyCsv, parseVocabularyCsv, ankiTsv, sentencesCsv,
+  backupJson, parseBackupJson,
+} from "./exportData";
 import { notesJson, notesMarkdown } from "./noteExport";
 import { copyText } from "./clipboard";
 import { imageRegions, trackPageImages } from "./nightImages";
@@ -57,21 +73,27 @@ import { finishTextOnClickAway } from "./textEditing";
 import { drawShapes, type Shape } from "./shapes";
 import { enableWheelPaging } from "./wheelPaging";
 import { LinkHistory, type HistoryState } from "./linkHistory";
+import { useT } from "./i18n";
 
-type Tool = "select" | "highlight" | "ink" | "freetext";
+type Tool = "select" | "highlight" | "underline" | "ink" | "freetext" | "eraser";
 
 const TOOL_MODES: Record<Tool, number> = {
   select: AnnotationEditorType.NONE,
   highlight: AnnotationEditorType.HIGHLIGHT,
+  // pdf.js has no UNDERLINE editor; underline reuses HIGHLIGHT mode with a separate color and type flag.
+  underline: AnnotationEditorType.HIGHLIGHT,
   ink: AnnotationEditorType.INK,
   freetext: AnnotationEditorType.FREETEXT,
+  eraser: AnnotationEditorType.NONE,
 };
 
 const TOOLS: { id: Tool; icon: IconName; label: string; key: string }[] = [
   { id: "select", icon: "cursor", label: "Select", key: "V" },
   { id: "highlight", icon: "highlight", label: "Highlight", key: "H" },
+  { id: "underline", icon: "underline", label: "Underline", key: "U" },
   { id: "ink", icon: "pen", label: "Draw", key: "D" },
   { id: "freetext", icon: "text", label: "Text", key: "T" },
+  { id: "eraser", icon: "eraser", label: "Eraser", key: "E" },
 ];
 
 const HIGHLIGHTS = [
@@ -82,6 +104,14 @@ const HIGHLIGHTS = [
   { name: "Red", hex: "#FF5A4E" },
 ];
 
+// M8: underline has its own palette, independent from highlight colors.
+const UNDERLINES = [
+  { name: "Blue", hex: "#2F6FED" },
+  { name: "Black", hex: "#1C1B19" },
+  { name: "Red", hex: "#E5533D" },
+  { name: "Green", hex: "#1F9D55" },
+];
+
 const INKS = [
   { name: "Black", hex: "#1C1B19" },
   { name: "Red", hex: "#E5533D" },
@@ -90,10 +120,11 @@ const INKS = [
   { name: "Purple", hex: "#8B5CF6" },
 ];
 
-const PALETTE: Partial<Record<Tool, typeof INKS>> = { highlight: HIGHLIGHTS, ink: INKS, freetext: INKS };
+const PALETTE: Partial<Record<Tool, typeof INKS>> = { highlight: HIGHLIGHTS, underline: UNDERLINES, ink: INKS, freetext: INKS };
 
 const COLOR_PARAM: Partial<Record<Tool, number>> = {
   highlight: AnnotationEditorParamsType.HIGHLIGHT_COLOR,
+  underline: AnnotationEditorParamsType.HIGHLIGHT_COLOR,
   ink: AnnotationEditorParamsType.INK_COLOR,
   freetext: AnnotationEditorParamsType.FREETEXT_COLOR,
 };
@@ -219,10 +250,13 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   const spreadRef = useRef(spread);
   spreadRef.current = spread;
   const [night, setNight] = useState(() => readSetting("folio:night") === "1");
+  const tr = useT();
   const [tool, setTool] = useState<Tool>("select");
+  const erasingRef = useRef(false);
   const [drawTool, setDrawTool] = useState<"Pen" | Shape>("Pen");
   const [colors, setColors] = useState<Partial<Record<Tool, string>>>({
     highlight: HIGHLIGHTS[0].hex,
+    underline: UNDERLINES[0].hex,
     ink: INKS[0].hex,
     freetext: INKS[0].hex,
   });
@@ -237,6 +271,8 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   contentEditingRef.current = contentEditing;
   const contentRef = useRef<ContentEditorHandle>(null);
   const imageFile = useRef<HTMLInputElement>(null);
+  const csvFile = useRef<HTMLInputElement>(null);
+  const backupFile = useRef<HTMLInputElement>(null);
   const imageLoad = useRef(0);
   const [imageDraft, setImageDraft] = useState<ImageDraft | null>(null);
   const nextSelection = useRef<NextSelection | null>(null);
@@ -304,9 +340,57 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   const [aiOpen, setAiOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [aiContext, setAiContext] = useState<AiContext | null>(null);
+  const [sentenceCard, setSentenceCard] = useState<{
+    source: string; result: SentenceTranslation | null; loading: boolean;
+    anchor: { x: number; top: number; bottom: number };
+    /** FR-15: restore this range to underline the sentence before saving. */
+    range?: Range;
+    page?: number;
+    /** M7: whole-sentence translation through the AI provider connected in Ask AI. */
+    aiTranslation?: string;
+    aiLoading?: boolean;
+    aiError?: string;
+    aiReady?: boolean;
+    /** M8: on-demand sentence-structure analysis. */
+    structure?: string;
+    structureLoading?: boolean;
+    structureError?: string;
+  } | null>(null);
+  // M7/M8-fix: single-click lookup docks in the left panel out of the box; an explicit
+  // "float" preference still switches back to the floating card over the page.
+  const [cardDock, setCardDock] = useState<"float" | "side">(() => readSetting("folio:card-dock") === "float" ? "float" : "side");
+  const [bgTheme, setBgTheme] = useState(() => readSetting("folio:bg-theme") || "default");
+  // M2: vocabulary + sentence collections (loaded from IndexedDB once per app session).
+  const [vocab, setVocab] = useState<VocabEntry[]>([]);
+  const [sentences, setSentences] = useState<SentenceEntry[]>([]);
+  const [collectionLoading, setCollectionLoading] = useState(true);
+  // M3 FR-20: today's due count for the sidebar tab badge and status bar.
+  const [dueCount, setDueCount] = useState(0);
+  const [reviewedToday, setReviewedToday] = useState(0);
   const [ocr, setOcr] = useState<OcrSession | null>(null);
   const [ocrVersion, setOcrVersion] = useState(0);
   const [ocrPhase, setOcrPhase] = useState<"running" | "done">("done");
+
+  // M2: load collections once on mount. `reload` is also called after add/remove so the
+  // sidebar counts and lists stay in sync with what's stored in IndexedDB.
+  const reloadCollections = useCallback(async () => {
+    try {
+      const [words, sents] = await Promise.all([listWords(), listSentences()]);
+      setVocab(words);
+      setSentences(sents);
+      // FR-20 counters derive from the same freshly loaded words, so no extra DB round-trip.
+      const now = Date.now();
+      setDueCount(filterDueWords(words, now).length);
+      setReviewedToday(words.filter(w => {
+        if (w.fsrsLastReview == null) return false;
+        const start = new Date(now); start.setHours(0, 0, 0, 0);
+        return w.fsrsLastReview >= start.getTime() && w.fsrsLastReview < start.getTime() + 86_400_000;
+      }).length);
+    } finally {
+      setCollectionLoading(false);
+    }
+  }, []);
+  useEffect(() => { void reloadCollections(); }, [reloadCollections]);
 
   useLayoutEffect(() => {
     if (active && window.folioDesktop && !focus && !dialog && !signing && !pending && !imageView) {
@@ -430,6 +514,8 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     eventBus.on("annotationeditormodechanged", ({ mode }: { mode: number }) => {
       // One-click highlights pass through highlight mode; the reader stays in Select.
       if (markupRef.current?.quickHighlighting) return;
+      // Eraser intentionally maps to NONE, same as Select. Don't let the reverse sync undo it.
+      if (erasingRef.current) return;
       const entry = Object.entries(TOOL_MODES).find(([, m]) => m === mode);
       const next = entry ? (entry[0] as Tool) : "select";
       setTool(next);
@@ -762,6 +848,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   };
 
   const chooseTool = async (next: Tool, editContent = false) => {
+    erasingRef.current = next === "eraser";
     if (!editContent) imageLoad.current++;
     if (contentRef.current && !(await contentRef.current.finish())) return false;
     const v = viewerRef.current!;
@@ -848,11 +935,30 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
 
   // ── Highlights and notes ────────────────────────────────────────────
   const liveSelection = useTextSelection(container, !!doc && !contentEditing && tool === "select" && !signing && !noteBox, doc?.pdf);
+  // Single-click word lookup (FR-05/07). The hook already keeps this path mutually exclusive
+  // with drag-selection by tracking non-collapsed selections during the press. Gating on
+  // `liveSelection`/`pinned` here deadlocked lookup after a sentence translation: the stale
+  // selection kept this hook disabled, so no click could ever produce a word card.
+  const { lookup: wordLookup, dismiss: dismissWord } = useWordLookup(
+    container,
+    !!doc && !contentEditing && tool === "select" && !signing && !noteBox,
+  );
   // Typing in the popover's note field clears the page selection, so the popover keeps its own copy.
   const selection = pinned ?? liveSelection;
   const highlightColor = colors.highlight ?? HIGHLIGHTS[0].hex;
+  const lastLookupWord = useRef<string | null>(null);
+  useEffect(() => {
+    // M8: in left-panel mode, clicking a new word must show its card even if a sentence card
+    // is still open — otherwise the word card is hidden behind the lingering sentence card.
+    const word = wordLookup?.word ?? null;
+    if (word && word !== lastLookupWord.current && cardDock === "side") setSentenceCard(null);
+    lastLookupWord.current = word;
+  }, [wordLookup?.word, cardDock]);
+  const underlineColor = colors.underline ?? UNDERLINES[0].hex;
   const toolRef = useRef(tool);
   toolRef.current = tool;
+  // M8: the standalone Underline tool marks every highlight created while it's active as an underline.
+  if (markupRef.current) markupRef.current.forceUnderline = tool === "underline";
 
   const quickHighlight = async (hex: string, note = "") => {
     const info = selection;
@@ -874,6 +980,126 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     if (note) markupRef.current!.setNote(id, note);
   };
 
+  // FR-12: underline = a pdf.js highlight editor flagged as an underline in markup.ts.
+  const quickUnderline = async (hex: string, note = "") => {
+    const info = selection;
+    if (!info) return;
+    if (pinned) {
+      const current = document.getSelection();
+      current?.removeAllRanges();
+      current?.addRange(info.range);
+    }
+    setPinned(null);
+    const owner = docRef.current;
+    const id = await markupRef.current!.underlineSelection(hex);
+    if (owner !== docRef.current) return;
+    if (!id) { flash("Couldn't underline that selection"); return; }
+    if (note) markupRef.current!.setNote(id, note);
+  };
+
+  // M2: saving helpers. Source metadata is attached at collection time so every word/sentence
+  // remembers which PDF and page it came from (FR-14 / FR-18).
+  const sourceInfo = useCallback(() => ({
+    docId: doc?.id ?? "",
+    docName: doc?.name ?? "",
+    page,
+  }), [doc?.id, doc?.name, page]);
+
+  // M7: a real whole-sentence translation, independent of the ECDICT word-by-word gloss.
+  const runAiTranslation = useCallback(async (source: string) => {
+    setSentenceCard(prev => prev?.source === source ? { ...prev, aiLoading: true, aiError: undefined } : prev);
+    try {
+      const translation = await aiTranslate(source);
+      setSentenceCard(prev => prev?.source === source ? { ...prev, aiTranslation: translation, aiLoading: false, aiError: undefined } : prev);
+    } catch (error) {
+      setSentenceCard(prev => prev?.source === source
+        ? { ...prev, aiLoading: false, aiError: error instanceof Error ? error.message : "翻译失败，请重试。" }
+        : prev);
+    }
+  }, []);
+
+  // M8: on-demand structure analysis — never fired automatically, only from the panel button.
+  const runAiStructure = useCallback(async (source: string) => {
+    setSentenceCard(prev => prev?.source === source ? { ...prev, structureLoading: true, structureError: undefined } : prev);
+    try {
+      const analysis = await aiAnalyzeSentence(source);
+      setSentenceCard(prev => prev?.source === source ? { ...prev, structure: analysis, structureLoading: false, structureError: undefined } : prev);
+    } catch (error) {
+      setSentenceCard(prev => prev?.source === source
+        ? { ...prev, structureLoading: false, structureError: error instanceof Error ? error.message : "分析失败，请重试。" }
+        : prev);
+    }
+  }, []);
+
+  // M8: open the left-panel translation card for a selection. Shared by the popover button and
+  // the Ctrl+Shift+T shortcut, so both paths trigger identical offline + AI translation work.
+  const translateSelection = useCallback((info: SelectionInfo) => {
+    const source = info.text;
+    setSentenceCard({
+      source,
+      result: null,
+      loading: true,
+      aiLoading: true,
+      anchor: { x: info.x, top: info.top, bottom: info.bottom },
+      range: info.range,
+      page: info.page,
+    });
+    void translateSentence(source).then((result) => {
+      setSentenceCard((prev) => prev?.source === source ? { ...prev, result, loading: false } : prev);
+    }).catch(() => {
+      setSentenceCard((prev) => prev?.source === source
+        ? { ...prev, result: { ok: false, text: source, glosses: [], translation: "翻译失败" }, loading: false }
+        : prev);
+    });
+    void aiTranslationReady().then((ready) => {
+      setSentenceCard(prev => prev?.source === source ? { ...prev, aiReady: ready } : prev);
+      if (ready) void runAiTranslation(source);
+      else setSentenceCard(prev => prev?.source === source ? { ...prev, aiLoading: false } : prev);
+    });
+  }, [runAiTranslation]);
+
+  const saveWord = useCallback(async (data: WordCardData) => {
+    const r = await addWord(data, { ...sourceInfo(), context: selection?.text?.slice(0, 300) ?? "" });
+    await reloadCollections();
+    return { duplicate: r.duplicate };
+  }, [sourceInfo, selection?.text, reloadCollections]);
+
+  const saveSentence = useCallback(async () => {
+    if (!sentenceCard?.result) return;
+    // FR-14/15: underline the saved passage so the sentence can be revealed later.
+    // The selection is restored from the card's range (the popover click clears the live one).
+    let markId: string | null = null;
+    if (sentenceCard.range) {
+      const sel = document.getSelection();
+      sel?.removeAllRanges();
+      sel?.addRange(sentenceCard.range);
+      const owner = docRef.current;
+      markId = await markupRef.current!.underlineSelection(highlightColor);
+      if (owner !== docRef.current) return;
+    }
+    await addSentence(sentenceCard.result, {
+      ...sourceInfo(),
+      page: sentenceCard.page ?? sourceInfo().page,
+      bbox: null,
+      markId,
+    });
+    await reloadCollections();
+  }, [sentenceCard, sourceInfo, reloadCollections, highlightColor]);
+
+  const revealWord = useCallback((entry: VocabEntry) => {
+    if (!entry.docId || !entry.page || doc?.id !== entry.docId) return;
+    goTo(entry.page);
+  }, [doc?.id, goTo]);
+
+  const revealSentence = useCallback((entry: SentenceEntry) => {
+    if (!entry.docId || !entry.page || doc?.id !== entry.docId) return;
+    goTo(entry.page);
+    // FR-15: jump to the page and flash the saved underline, if its annotation still exists.
+    if (entry.markId) {
+      window.setTimeout(() => markupRef.current?.reveal(entry.markId!), 350);
+    }
+  }, [doc?.id, goTo]);
+
   const dismissSelection = () => {
     setPinned(null);
     document.getSelection()?.removeAllRanges();
@@ -884,10 +1110,16 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     if (!container) return;
     const onDown = () => setPinned(null);
     const onClick = (e: MouseEvent) => {
-      if (toolRef.current !== "select" || e.button !== 0) return;
+      if (e.button !== 0) return;
       const current = document.getSelection();
       if (current && !current.isCollapsed) return;
       if ((e.target as HTMLElement).closest("a, .annotationCommentButton, .folio-content-layer, .stampEditor")) return;
+      if (toolRef.current === "eraser") {
+        const hit = markupRef.current?.markAtAny(e.clientX, e.clientY);
+        if (hit) { markupRef.current!.remove(hit.id); flash(tr("Mark erased")); }
+        return;
+      }
+      if (toolRef.current !== "select") return;
       const hit = markupRef.current?.markAt(e.clientX, e.clientY);
       if (!hit) return setHighlightMenu(null);
       const stage = container.parentElement!.getBoundingClientRect();
@@ -1084,6 +1316,69 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     }
   };
 
+  // ── M4 FR-16/21/31: collection export / import / backup ──────────────
+  const saveText = (text: string, name: string, type: string) =>
+    saveBlob(new Blob([text], { type }), name);
+
+  const exportVocabCsv = () => {
+    if (!vocab.length) { flash("生词本为空，无可导出内容"); return; }
+    saveText(vocabularyCsv(vocab), "folio-vocabulary.csv", "text/csv;charset=utf-8");
+    flash(`已导出 ${vocab.length} 个生词 (CSV)`);
+  };
+
+  const exportAnki = () => {
+    if (!vocab.length) { flash("生词本为空，无可导出内容"); return; }
+    saveText(ankiTsv(vocab), "folio-anki.txt", "text/tab-separated-values;charset=utf-8");
+    flash(`已导出 ${vocab.length} 张 Anki 卡片，可在 Anki 用「Tab 分隔」导入到 Basic 笔记类型`);
+  };
+
+  const exportSentencesCsv = () => {
+    if (!sentences.length) { flash("句库为空，无可导出内容"); return; }
+    saveText(sentencesCsv(sentences), "folio-sentences.csv", "text/csv;charset=utf-8");
+    flash(`已导出 ${sentences.length} 个收藏句 (CSV)`);
+  };
+
+  const onCsvChosen = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = ""; // allow re-picking the same file
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const existing = vocab.map(w => w.word);
+      const result = parseVocabularyCsv(text, existing);
+      if (result.entries.length) {
+        await putWords(result.entries);
+        await reloadCollections();
+      }
+      const parts = [`导入 ${result.entries.length} 个生词`];
+      if (result.duplicates) parts.push(`跳过 ${result.duplicates} 个重复词`);
+      if (result.skipped) parts.push(`忽略 ${result.skipped} 行`);
+      flash(parts.join(" · "));
+    } catch {
+      flash("CSV 导入失败：文件格式无法识别");
+    }
+  };
+
+  const backupAll = () => {
+    saveText(backupJson(vocab, sentences), `folio-backup-${new Date().toISOString().slice(0, 10)}.json`, "application/json");
+    flash(`已备份 ${vocab.length} 个生词 + ${sentences.length} 个收藏句`);
+  };
+
+  const onBackupChosen = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const restored = parseBackupJson(await file.text());
+      await clearCollection();
+      await Promise.all([putWords(restored.vocabulary), putSentences(restored.sentences)]);
+      await reloadCollections();
+      flash(`已恢复 ${restored.vocabulary.length} 个生词 + ${restored.sentences.length} 个收藏句`);
+    } catch (err) {
+      flash(`恢复失败：${err instanceof Error ? err.message : "文件无法识别"}`);
+    }
+  };
+
   const download = async () => {
     if (contentRef.current && !(await contentRef.current.finish())) return;
     const doc = docRef.current;
@@ -1222,6 +1517,8 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         document.documentElement.dataset.theme = event.newValue; setTheme(event.newValue);
       }
       if (event.key === "folio:night") setNight(event.newValue === "1");
+      if (event.key === "folio:card-dock") setCardDock(event.newValue === "side" ? "side" : "float");
+      if (event.key === "folio:bg-theme") setBgTheme(event.newValue || "default");
       if (event.key === "folio:wheel-paging") setWheelPaging(event.newValue === "1");
       if (event.key === "folio:scan-language" || event.key === null) setScanLanguages(scanLanguagesFrom(event.newValue));
     };
@@ -1238,6 +1535,17 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     document.documentElement.dataset.theme = next;
     writeSetting("folio:theme", next);
     setTheme(next);
+  };
+
+  // M7: apply the background palette to the document root so it coexists with the light/dark token set.
+  useEffect(() => { document.documentElement.dataset.bg = bgTheme; }, [bgTheme]);
+  const setBgThemeTo = (next: string) => {
+    writeSetting("folio:bg-theme", next);
+    setBgTheme(next);
+  };
+  const setCardDockTo = (next: "float" | "side") => {
+    writeSetting("folio:card-dock", next);
+    setCardDock(next);
   };
 
   const toggleFocus = async () => {
@@ -1319,10 +1627,25 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         return;
       }
 
+      if (mod && !typing && !e.altKey && e.key.toLowerCase() === "x") {
+        // One keystroke clears every transient layer. Typing keeps the native Cut behaviour.
+        e.preventDefault();
+        dismissWord();
+        setSentenceCard(null);
+        setHighlightMenu(null);
+        setNoteBox(null);
+        setImageMenu(null);
+        setPinned(null);
+        dismissSelection();
+        return;
+      }
       if (mod && !typing && Number(viewerRef.current?.annotationEditorMode) === AnnotationEditorType.NONE
         && (e.key.toLowerCase() === "z" || e.key.toLowerCase() === "y")) {
         e.preventDefault();
         busRef.current?.dispatch("editingaction", { source: null, name: e.shiftKey || e.key.toLowerCase() === "y" ? "redo" : "undo" });
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === "t") {
+        // M8: translate the current selection into the left panel. Ctrl+T alone is "new tab".
+        if (selection && tool === "select") { e.preventDefault(); translateSelection(selection); }
       } else if (mod && e.key.toLowerCase() === "f") {
         e.preventDefault();
         setSearchOpen(true);
@@ -1370,7 +1693,10 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         e.preventDefault();
         removeHighlight(highlightMenu.id);
       } else if (e.key === "Escape") {
-        if (highlightMenu) setHighlightMenu(null);
+        // Translation/collection cards own the topmost layer: dismiss them first (UX audit).
+        if (wordLookup) dismissWord();
+        else if (sentenceCard) setSentenceCard(null);
+        else if (highlightMenu) setHighlightMenu(null);
         else if (noteBox) setNoteBox(null);
         else if (searchOpen) setSearchOpen(false);
         else if (contentRef.current?.deselect()) return;
@@ -1500,6 +1826,8 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       data-focus={focus || undefined}
       data-sidebar={(sidebar && !!doc && !focus) || undefined}
       data-night={night || undefined}
+      data-eraser={tool === "eraser" || undefined}
+      data-translation={!!sentenceCard || undefined}
       data-content-edit={contentEditing || undefined}
       data-tool={tool}
     >
@@ -1527,20 +1855,20 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
                 <button
                   key={t.id}
                   className={!contentEditing && tool === t.id ? "on" : ""}
-                  aria-label={t.label}
+                  aria-label={tr(t.label)}
                   aria-pressed={!contentEditing && tool === t.id}
                   onClick={() => chooseTool(t.id)}
-                  title={`${t.id === "highlight" ? "Automatically highlight selected text" : t.label} (${t.key})`}
+                  title={`${t.id === "highlight" ? tr("Automatically highlight selected text") : tr(t.label)} (${t.key})`}
                 >
                   <Icon name={t.icon} size={16} />
-                  <span>{t.label}</span>
+                  <span>{tr(t.label)}</span>
                 </button>
               ))}
-              <button onClick={startSigning} aria-label="Sign" title="Add a signature"><Icon name="signature" size={16} /><span>Sign</span></button>
+              <button onClick={startSigning} aria-label={tr("Sign")} title={tr("Add a signature")}><Icon name="signature" size={16} /><span>{tr("Sign")}</span></button>
               <button className={contentEditing ? "on edit-mode-toggle" : "edit-mode-toggle"} aria-pressed={contentEditing}
-                aria-label={contentEditing ? "Exit edit mode" : "Edit mode"} title={contentEditing ? "Exit edit mode" : "Edit existing text and images"}
+                aria-label={contentEditing ? tr("Exit edit mode") : tr("Edit mode")} title={contentEditing ? tr("Exit edit mode") : tr("Edit existing text and images")}
                 onClick={() => contentEditing ? leaveEditMode() : chooseTool("select", true)}>
-                <Icon name={contentEditing ? "check" : "edit"} size={16} /><span>{contentEditing ? "Exit edit mode" : "Edit mode"}</span>
+                <Icon name={contentEditing ? "check" : "edit"} size={16} /><span>{contentEditing ? tr("Exit edit mode") : tr("Edit mode")}</span>
               </button>
               {contentEditing && <>
                 <button data-insert-image="" aria-label="Insert image" title={keys("Insert a PNG or JPEG, or paste with Ctrl+V")}
@@ -1558,6 +1886,11 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         <div className="topbar-right">
           {doc && (
             <>
+              <button className={`due-pill ${dueCount > 0 ? "has-due" : ""}`}
+                title={`今日待复习 ${dueCount} 张 · 已复习 ${reviewedToday} 张 · FSRS 间隔复习`}
+                onClick={() => { setSidebar(true); setSidebarTab("review"); }}>
+                今日复习 <b>{dueCount}</b>
+              </button>
               <IconButton icon="sparkle" label="Ask AI" active={aiOpen} onClick={() => { setHistoryOpen(false); setAiOpen(!aiOpen); }} />
               <IconButton icon="search" label={keys("Search (Ctrl+F)")} active={searchOpen} onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))} />
             </>
@@ -1613,7 +1946,38 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
             onSelectDest={(dest) => linkRef.current!.goToDestination(dest as string)}
             tab={sidebarTab}
             onTab={setSidebarTab}
-            noteCount={markup.marks.filter((m) => m.type === "highlight").length}
+            noteCount={markup.marks.filter((m) => m.type === "highlight" || m.type === "underline").length}
+            vocabCount={vocab.length}
+            sentenceCount={sentences.length}
+            dueCount={dueCount}
+            review={
+              <ReviewPanel
+                words={vocab}
+                loading={collectionLoading}
+                onChange={() => void reloadCollections()}
+                onReveal={revealWord}
+              />
+            }
+            vocabulary={
+              <VocabularyPanel
+                words={vocab}
+                loading={collectionLoading}
+                onRemove={(id) => void removeWord(id).then(reloadCollections)}
+                onReveal={revealWord}
+                onExportCsv={exportVocabCsv}
+                onExportAnki={exportAnki}
+                onImportCsv={() => csvFile.current?.click()}
+              />
+            }
+            sentences={
+              <SentencesPanel
+                sentences={sentences}
+                loading={collectionLoading}
+                onRemove={(id) => void removeSentence(id).then(reloadCollections)}
+                onReveal={revealSentence}
+                onExportCsv={exportSentencesCsv}
+              />
+            }
             notes={
               <NotesPanel
                 key={notesGeneration}
@@ -1628,6 +1992,41 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
               />
             }
           />
+        )}
+        {doc && !focus && (sentenceCard || (cardDock === "side" && wordLookup)) && (
+          <aside className="translation-panel" aria-label={tr(cardDock === "side" && !sentenceCard ? "Word card" : "Translation panel")}>
+            {sentenceCard ? (
+              <SentenceCard
+                source={sentenceCard.source}
+                result={sentenceCard.result}
+                loading={sentenceCard.loading}
+                aiTranslation={sentenceCard.aiTranslation}
+                aiLoading={sentenceCard.aiLoading}
+                aiError={sentenceCard.aiError}
+                aiReady={sentenceCard.aiReady}
+                onAiTranslate={() => void runAiTranslation(sentenceCard!.source)}
+                structure={sentenceCard.structure}
+                structureLoading={sentenceCard.structureLoading}
+                structureError={sentenceCard.structureError}
+                onAnalyze={() => void runAiStructure(sentenceCard!.source)}
+                onClose={() => setSentenceCard(null)}
+                onSave={saveSentence}
+              />
+            ) : wordLookup ? (
+              <WordCard
+                word={wordLookup.word}
+                entry={wordLookup.entry}
+                loading={wordLookup.loading}
+                error={wordLookup.error}
+                anchor={{ x: wordLookup.x, top: wordLookup.top, bottom: wordLookup.bottom }}
+                stageWidth={stageWidth}
+                onClose={dismissWord}
+                onSave={wordLookup.entry ? () => saveWord(wordLookup.entry!) : undefined}
+                saved={vocab.some(v => v.word === wordLookup.word.toLowerCase())}
+                docked
+              />
+            ) : null}
+          </aside>
         )}
 
         <main className="stage">
@@ -1741,10 +2140,27 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
               stageWidth={stageWidth}
               colors={HIGHLIGHTS}
               current={highlightColor}
+              underlineColors={UNDERLINES}
+              underlineCurrent={underlineColor}
               onHighlight={(hex, note) => void quickHighlight(hex, note)}
+              onUnderline={(hex, note) => void quickUnderline(hex, note)}
+              onTranslate={() => translateSelection(selection)}
               onAsk={() => { setPinned(null); askAbout(selection.text, selection.page); }}
               onPin={() => setPinned(selection)}
               onDismiss={dismissSelection}
+            />
+          )}
+          {wordLookup && !noteBox && !highlightMenu && cardDock !== "side" && (
+            <WordCard
+              word={wordLookup.word}
+              entry={wordLookup.entry}
+              loading={wordLookup.loading}
+              error={wordLookup.error}
+              anchor={{ x: wordLookup.x, top: wordLookup.top, bottom: wordLookup.bottom }}
+              stageWidth={stageWidth}
+              onClose={dismissWord}
+              onSave={wordLookup.entry ? () => saveWord(wordLookup.entry!) : undefined}
+              saved={vocab.some(v => v.word === wordLookup.word.toLowerCase())}
             />
           )}
           {imageMenu && (
@@ -1845,7 +2261,9 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       {dialog === "shortcuts" && <ShortcutsDialog onClose={() => setDialog(null)} />}
       {dialog === "about" && <AboutDialog onClose={() => setDialog(null)} />}
       {(dialog === "settings" || dialog === "ai-settings") && <SettingsDialog initialSection={dialog === "ai-settings" ? "Ask AI" : "General"}
-        theme={theme} onTheme={setThemeTo} night={night} onNight={setNightTo}
+        theme={theme} onTheme={setThemeTo} bgTheme={bgTheme} onBgTheme={setBgThemeTo}
+        cardDock={cardDock} onCardDock={setCardDockTo}
+        night={night} onNight={setNightTo}
         scanLanguages={scanLanguages} onScanLanguages={next => {
           setScanLanguages(next);
           try { localStorage.setItem("folio:scan-language", next.join("+")); }
@@ -1856,7 +2274,10 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
           try { localStorage.setItem("folio:wheel-paging", next ? "1" : "0"); }
           catch { flash("Page scrolling changed, but couldn't save the preference."); }
         }}
-        onOpenChangelog={() => setDialog("changelog")} onClose={() => setDialog(null)} />}
+        onOpenChangelog={() => setDialog("changelog")}
+        onBackup={backupAll}
+        onRestore={() => backupFile.current?.click()}
+        onClose={() => setDialog(null)} />}
       {/* Closing goes back to Settings, where the changelog is opened from. */}
       {dialog === "changelog" && <ChangelogDialog onClose={() => setDialog("settings")} />}
       {dialog === "upgrade" && <ChangelogDialog upgradeNotes={upgradeNotes} onClose={() => setDialog(null)} />}
@@ -1894,6 +2315,9 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         </div>
       )}
 
+      {/* M4: hidden file pickers for CSV import and JSON backup restore. */}
+      <input hidden ref={csvFile} type="file" accept=".csv,text/csv" aria-label="Import vocabulary CSV" onChange={onCsvChosen} />
+      <input hidden ref={backupFile} type="file" accept=".json,application/json" aria-label="Restore backup JSON" onChange={onBackupChosen} />
       {active && doc && backHint && !toast && !error && !dialog && !pending && !signing && !imageView && !printCopy &&
         <div role="status"><button type="button" ref={backHintButton} className="toast link-return" onBlur={() => setBackHint(null)}
           onClick={() => navigationRef.current?.back()}><Icon name="chevronLeft" size={15} />{backHint}</button></div>}

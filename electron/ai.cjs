@@ -43,6 +43,21 @@ const agy = createAgy({
 let confirmLocalAddress = async () => false;
 const customEndpoint = createCustomEndpoint({ fetch: endpointFetch, resolve: (url) => resolveDestination(url, sessions.defaultSession),
   confirmLocal: (url, addresses) => confirmLocalAddress(url, addresses), safeStorage, file, writeAtomic });
+// Chinese providers speak OpenAI-style Chat Completions too. Each has its own preset address,
+// encrypted key and model choice, but shares the same guarded network path as custom endpoints.
+const CN_PROVIDERS = [
+  { id: "deepseek", label: "DeepSeek", baseUrl: "https://api.deepseek.com/v1" },
+  { id: "qwen", label: "Tongyi Qianwen", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1" },
+  { id: "kimi", label: "Kimi", baseUrl: "https://api.moonshot.cn/v1" },
+  { id: "glm", label: "Zhipu GLM", baseUrl: "https://open.bigmodel.cn/api/paas/v4" },
+];
+const cnEndpoints = Object.fromEntries(CN_PROVIDERS.map((p) => [p.id, createCustomEndpoint({
+  fetch: endpointFetch, resolve: (url) => resolveDestination(url, sessions.defaultSession),
+  confirmLocal: (url, addresses) => confirmLocalAddress(url, addresses), safeStorage, file, writeAtomic,
+  configFile: `${p.id}-endpoint.json`, label: p.label, presetBaseUrl: p.baseUrl,
+})]));
+const cnEndpoint = (provider) => cnEndpoints[provider] ?? null;
+const CN_IDS = CN_PROVIDERS.map((p) => p.id);
 const b64url = (buf) => Buffer.from(buf).toString("base64url");
 
 function writeAtomic(name, contents) {
@@ -553,8 +568,8 @@ const active = new Map();
 const MAX_CHARS = 1_500_000;
 
 function validRequest(req) {
-  return req && typeof req.id === "string" && req.id.length < 100 && ["chatgpt", "claude", "agy", "gemini", "openrouter", "custom"].includes(req.provider)
-    && typeof req.model === "string" && req.model.length <= (req.provider === "agy" || req.provider === "gemini" || req.provider === "openrouter" || req.provider === "custom" ? 256 : 99)
+  return req && typeof req.id === "string" && req.id.length < 100 && ["chatgpt", "claude", "agy", "gemini", "openrouter", "custom", ...CN_IDS].includes(req.provider)
+    && typeof req.model === "string" && req.model.length <= (["agy", "gemini", "openrouter", "custom", ...CN_IDS].includes(req.provider) ? 256 : 99)
     && typeof req.document?.name === "string" && typeof req.document.text === "string" && typeof req.document.truncated === "boolean" && typeof req.document.recognized === "boolean"
     && Array.isArray(req.messages) && req.messages.length > 0 && req.messages.length < 200
     && req.messages.every((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string"
@@ -570,7 +585,8 @@ function register(handle, send, { confirmLocal } = {}) {
   agy.cleanStaleFolders();
   handle("folio:ai-status", async () => {
     const [chatgpt, claude, agyStatus] = await Promise.all([chatgptStatus(), claudeStatus(), agy.status()]);
-    return { chatgpt, claude, agy: agyStatus, gemini: gemini.status(), openrouter: openRouter.status(), custom: customEndpoint.status() };
+    const chinese = Object.fromEntries(CN_PROVIDERS.map((p) => [p.id, cnEndpoints[p.id].status()]));
+    return { chatgpt, claude, agy: agyStatus, gemini: gemini.status(), openrouter: openRouter.status(), custom: customEndpoint.status(), ...chinese };
   });
   handle("folio:ai-router-key", async (_event, action, key) => {
     try {
@@ -611,6 +627,89 @@ function register(handle, send, { confirmLocal } = {}) {
     try { return { ok: true, models: await customEndpoint.models() }; }
     catch (error) { return { ok: false, error: error.message + " You can still enter a model ID." }; }
   });
+  handle("folio:ai-cn-endpoint", async (_event, action, provider, input) => {
+    const endpoint = cnEndpoint(provider);
+    if (!endpoint) return { ok: false, error: "Unknown provider." };
+    try {
+      if (action === "save") await endpoint.save(input);
+      else if (action === "remove") await endpoint.remove();
+      else if (action === "check") await endpoint.check();
+      else throw new Error("Unknown key action.");
+      return { ok: true, status: endpoint.status() };
+    } catch (error) { return { ok: false, error: error.message }; }
+  });
+  handle("folio:ai-cn-models", async (_event, provider) => {
+    const endpoint = cnEndpoint(provider);
+    if (!endpoint) return { ok: false, error: "Unknown provider." };
+    try { return { ok: true, models: await endpoint.models() }; }
+    catch (error) { return { ok: false, error: error.message + " You can still enter a model ID." }; }
+  });
+  // Whole-sentence translation reuses the provider the person already connected for Ask AI.
+  // It is a one-shot IPC (not the streaming chat channel), so translating never occupies a
+  // conversation slot and never injects a fake assistant turn into the chat history.
+  handle("folio:ai-translate", async (_event, req) => {
+    if (!req || typeof req.text !== "string" || !req.text.trim() || req.text.length > 8000
+      || typeof req.provider !== "string" || typeof req.model !== "string" || !req.model.trim()) {
+      throw new Error("Invalid translation request.");
+    }
+    const ask = { chatgpt: askChatGPT, claude: askClaude, agy: agy.ask, gemini: gemini.ask,
+      openrouter: openRouter.ask, custom: customEndpoint.ask,
+      ...Object.fromEntries(CN_IDS.map((id) => [id, cnEndpoints[id].ask])) }[req.provider];
+    if (!ask) throw new Error("Unknown AI provider.");
+    const prompt = "You are a translator. Translate the English text inside <text> tags into natural, "
+      + "fluent Simplified Chinese. Output ONLY the Chinese translation: no explanation, no notes, "
+      + "no repetition of the English.\n\n<text>\n" + req.text + "\n</text>";
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 90_000);
+    let output = "";
+    try {
+      await ask({ model: req.model.trim(),
+        document: { name: "", text: "", truncated: false, recognized: false },
+        messages: [{ role: "user", content: prompt }] },
+        (chunk) => { output += chunk; }, controller.signal);
+    } catch (error) {
+      throw new Error(`Translation failed: ${error.message || error}`);
+    } finally { clearTimeout(timer); }
+    const translation = output.trim().replace(/^["'「]|["'」]$/g, "");
+    if (!translation) throw new Error("The AI returned an empty translation.");
+    return { ok: true, translation };
+  });
+  // M8: sentence-structure analysis. Reuses the connected provider but returns a structural
+  // breakdown (main clause, subordinate clauses, prepositional phrases, non-finite verbs)
+  // instead of a translation. On demand only — never fired automatically with translation.
+  handle("folio:ai-analyze", async (_event, req) => {
+    if (!req || typeof req.text !== "string" || !req.text.trim() || req.text.length > 8000
+      || typeof req.provider !== "string" || typeof req.model !== "string" || !req.model.trim()) {
+      throw new Error("Invalid analysis request.");
+    }
+    const ask = { chatgpt: askChatGPT, claude: askClaude, agy: agy.ask, gemini: gemini.ask,
+      openrouter: openRouter.ask, custom: customEndpoint.ask,
+      ...Object.fromEntries(CN_IDS.map((id) => [id, cnEndpoints[id].ask])) }[req.provider];
+    if (!ask) throw new Error("Unknown AI provider.");
+    const prompt = "You are an expert English grammarian teaching Chinese readers. Analyze the "
+      + "sentence structure of the English text inside <text> tags. Reply in Simplified Chinese "
+      + "using compact Markdown with these parts:\n"
+      + "1) 主干：identify subject / predicate / object (主语、谓语、宾语、表语) and give the bare backbone.\n"
+      + "2) 从句：list each subordinate clause with its type (定语从句 / 名词性从句 / 状语从句), its marker word, and what it modifies.\n"
+      + "3) 介词短语：list prepositional phrases and what each modifies.\n"
+      + "4) 非谓语：list infinitive / -ing / -ed forms and their role.\n"
+      + "5) 难句提示：one short note on the trickiest part.\n"
+      + "Be concise and accurate; do NOT translate the whole sentence.\n\n<text>\n" + req.text + "\n</text>";
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 90_000);
+    let output = "";
+    try {
+      await ask({ model: req.model.trim(),
+        document: { name: "", text: "", truncated: false, recognized: false },
+        messages: [{ role: "user", content: prompt }] },
+        (chunk) => { output += chunk; }, controller.signal);
+    } catch (error) {
+      throw new Error(`Analysis failed: ${error.message || error}`);
+    } finally { clearTimeout(timer); }
+    const analysis = output.trim();
+    if (!analysis) throw new Error("The AI returned an empty analysis.");
+    return { ok: true, analysis };
+  });
   handle("folio:ai-chatgpt-signin", async () => {
     try { return { ok: true, status: await signInChatGPT() }; } catch (e) { return { ok: false, error: e.message }; }
   });
@@ -638,7 +737,8 @@ function register(handle, send, { confirmLocal } = {}) {
     const controller = new AbortController();
     active.set(req.id, controller);
     const emit = (text) => send("folio:ai-event", { id: req.id, type: "delta", text });
-    const ask = { chatgpt: askChatGPT, claude: askClaude, agy: agy.ask, gemini: gemini.ask, openrouter: openRouter.ask, custom: customEndpoint.ask }[req.provider];
+    const ask = { chatgpt: askChatGPT, claude: askClaude, agy: agy.ask, gemini: gemini.ask, openrouter: openRouter.ask, custom: customEndpoint.ask,
+      ...Object.fromEntries(CN_IDS.map((id) => [id, cnEndpoints[id].ask])) }[req.provider];
     const { name, text, truncated, recognized } = req.document;
     const messages = req.messages.map(({ role, content, context }) => context
       ? { role, content, context: { text: context.text, page: context.page } } : { role, content });

@@ -1,0 +1,215 @@
+// Floating translation card for a single clicked word (FR-05 / FR-08).
+// Kept separate from SelectionPopover: a click produces a collapsed selection, so it needs
+// its own anchor and its own dismissal rules.
+
+import { useEffect, useRef, useState } from "react";
+import { Icon } from "./icons";
+import { useT } from "./i18n";
+import type { WordCardData, SentenceTranslation } from "./dictionary";
+
+interface WordCardProps {
+  word: string;
+  entry: WordCardData | null;
+  loading: boolean;
+  error: string | null;
+  anchor: { x: number; top: number; bottom: number };
+  stageWidth: number;
+  onClose: () => void;
+  /** FR-17: add this word to the vocabulary collection. */
+  onSave?: () => Promise<{ duplicate: boolean }> | void;
+  /** Whether this word is already in the collection (disables the button state). */
+  saved?: boolean;
+  /** M7: render inside the left panel instead of floating over the PDF. */
+  docked?: boolean;
+}
+
+const CARD_WIDTH = 320;
+const CARD_HEIGHT = 220;
+
+function place(anchor: { x: number; top: number; bottom: number }, stageWidth: number) {
+  const left = Math.min(Math.max(8, anchor.x - CARD_WIDTH / 2), Math.max(8, stageWidth - CARD_WIDTH - 8));
+  const top = anchor.top - CARD_HEIGHT - 10 >= 8 ? anchor.top - CARD_HEIGHT - 10 : anchor.bottom + 10;
+  return { left, top };
+}
+
+export function WordCard({ word, entry, loading, error, anchor, stageWidth, onClose, onSave, saved, docked }: WordCardProps) {
+  const ref = useRef<HTMLDivElement>(null);
+  const pos = place(anchor, stageWidth);
+  const [savedState, setSavedState] = useState<"idle" | "saving" | "saved" | "exists">("idle");
+
+  useEffect(() => {
+    // Inside the left panel the card is a normal dock view; outside-click dismissal would
+    // close it the moment the person clicks elsewhere in the panel.
+    if (docked) return;
+    const onDown = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) onClose();
+    };
+    // Defer past the pointerup that opened the card, otherwise it dismisses itself.
+    const id = window.setTimeout(() => document.addEventListener("pointerdown", onDown), 0);
+    return () => {
+      window.clearTimeout(id);
+      document.removeEventListener("pointerdown", onDown);
+    };
+  }, [onClose, docked]);
+
+  useEffect(() => { setSavedState("idle"); }, [word]);
+
+  const handleSave = async () => {
+    if (!onSave || savedState === "saving") return;
+    setSavedState("saving");
+    try {
+      const r = await onSave();
+      setSavedState(r && r.duplicate ? "exists" : "saved");
+    } catch {
+      setSavedState("idle");
+    }
+  };
+
+  const raw = (entry?.translation || entry?.definition || "").replace(/\\n/g, "\n");
+  const lines = raw.split("\n").filter(Boolean).slice(0, 6);
+
+  return (
+    <div
+      ref={ref}
+      className={docked ? "word-card docked" : "word-card"}
+      role="dialog"
+      aria-label={entry ? `Translation of ${entry.word}` : "Translation"}
+      style={docked ? undefined : { left: pos.left, top: pos.top }}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <div className="wc-head">
+        <div className="wc-title">
+          <strong>{entry?.word || word}</strong>
+          {entry?.phonetic && <span className="wc-phonetic">/{entry.phonetic}/</span>}
+        </div>
+        <button className="wc-close" onClick={onClose} aria-label="Close" title="Close">
+          <Icon name="close" size={14} />
+        </button>
+      </div>
+      <div className="wc-body">
+        {loading && <div className="wc-muted">查询中…</div>}
+        {!loading && !entry && <div className="wc-muted">{error || "未找到释义"}</div>}
+        {entry && (
+          <>
+            {entry.via === "lemma" && <div className="wc-via">词形还原 → {entry.lemma}</div>}
+            <div className="wc-meaning">{lines.map((line, i) => <div key={i}>{line}</div>)}</div>
+            {(entry.tag || entry.collins || entry.oxford) && (
+              <div className="wc-tags">
+                {entry.oxford && <span>牛津 {entry.oxford}</span>}
+                {entry.collins && <span>柯林斯 {entry.collins}★</span>}
+                {entry.tag && <span>{entry.tag.split(/\s+/).slice(0, 4).join(" · ")}</span>}
+              </div>
+            )}
+          </>
+        )}
+      </div>
+      <div className="wc-actions">
+        <button
+          className="pop-btn"
+          disabled={!entry || !onSave || savedState === "saving" || savedState === "saved" || saved || savedState === "exists"}
+          onClick={() => void handleSave()}
+          title={saved ? "已在生词本" : "加入生词本"}
+        >
+          <Icon name="plus" size={14} />
+          {savedState === "saved" ? "已加入" : savedState === "exists" ? "已存在" : savedState === "saving" ? "保存中…" : "加入生词本"}
+        </button>
+        <span className="wc-engine">离线 · ECDICT</span>
+      </div>
+    </div>
+  );
+}
+
+interface SentenceCardProps {
+  source: string;
+  result: SentenceTranslation | null;
+  loading: boolean;
+  onClose: () => void;
+  /** FR-14: save this sentence (with gloss + source) to the sentence collection. */
+  onSave?: () => Promise<void> | void;
+  /** M7: real whole-sentence translation from the AI provider connected in Ask AI settings. */
+  aiTranslation?: string;
+  aiLoading?: boolean;
+  aiError?: string;
+  aiReady?: boolean;
+  onAiTranslate?: () => void;
+  /** M8: on-demand sentence-structure analysis (never fired automatically). */
+  structure?: string;
+  structureLoading?: boolean;
+  structureError?: string;
+  onAnalyze?: () => void;
+}
+
+/** Translation panel for a dragged sentence selection: AI whole-sentence result + offline word glossary. */
+export function SentenceCard({ source, result, loading, onClose, onSave, aiTranslation, aiLoading, aiError, aiReady, onAiTranslate, structure, structureLoading, structureError, onAnalyze }: SentenceCardProps) {
+  const t = useT();
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+
+  useEffect(() => { setSaveState("idle"); }, [source]);
+
+  const handleSave = async () => {
+    if (!onSave || saveState === "saving") return;
+    setSaveState("saving");
+    try { await onSave(); setSaveState("saved"); }
+    catch { setSaveState("idle"); }
+  };
+
+  return (
+    <div className="sentence-card" role="region" aria-label={t("Translation panel")}>
+      <div className="wc-head">
+        <div className="wc-title"><strong>{t("Sentence translation")}</strong></div>
+        <button className="wc-close" onClick={onClose} aria-label={t("Close translation panel")} title={t("Close translation panel")}>
+          <Icon name="close" size={14} />
+        </button>
+      </div>
+      <div className="wc-body">
+        <div className="sc-source">{source}</div>
+        <div className="sc-ai-block">
+          <div className="sc-ai-head">
+            <strong>{t("AI translation")}</strong>
+            <button className="link small" disabled={aiLoading || aiReady === false || !onAiTranslate} onClick={onAiTranslate}>
+              {aiLoading ? t("Translating…") : t("Translate again")}
+            </button>
+          </div>
+          {aiLoading && <div className="wc-muted">{t("Asking AI for a whole-sentence translation…")}</div>}
+          {!aiLoading && aiError && <div className="sc-ai-error" role="status">{aiError}</div>}
+          {!aiLoading && !aiError && aiTranslation && <div className="sc-ai-result">{aiTranslation}</div>}
+          {!aiLoading && !aiError && !aiTranslation && (
+            <div className="wc-muted">
+              {aiReady === false ? t("Connect an AI provider in Settings to translate whole sentences.") : t("Preparing translation…")}
+            </div>
+          )}
+        </div>
+        {/* M8: on-demand sentence-structure analysis. Collapsed by default; only fetched when
+            the reader clicks "Analyze", so a normal translation never pays for it. */}
+        <details className="sc-structure-details">
+          <summary>{t("Sentence structure")}</summary>
+          <p className="sc-structure-hint">{t("Analyze clauses, phrases and the core sentence on demand.")}</p>
+          <button className="pop-btn" disabled={structureLoading || aiReady === false || !onAnalyze} onClick={onAnalyze}>
+            {structureLoading ? t("Analyzing…") : structure ? t("Analyze again") : t("Analyze structure")}
+          </button>
+          {structureError && <div className="sc-ai-error" role="status">{structureError}</div>}
+          {structure && <div className="sc-structure-result">{structure}</div>}
+        </details>
+        <details className="sc-gloss-details">
+          <summary>{t("Word-by-word glossary (offline)")}</summary>
+          {loading && <div className="wc-muted">{t("Generating offline gloss")}</div>}
+          {result && result.glosses.length > 0 && (
+            <div className="sc-glosses">
+              {result.glosses.slice(0, 12).map((g, i) => (
+                <span key={i}><b>{g.word}</b> {g.meaning}</span>
+              ))}
+            </div>
+          )}
+          {result && result.glosses.length === 0 && <div className="wc-muted">{t("No matching entry")}</div>}
+        </details>
+      </div>
+      <div className="wc-actions">
+        <button className="pop-btn primary" disabled={!result || !onSave || saveState !== "idle"} onClick={() => void handleSave()} title={t("Save to sentences and underline")}>
+          <Icon name="plus" size={14} />
+          {saveState === "saved" ? t("Saved · Underlined") : saveState === "saving" ? t("Saving") : t("Save to sentences and underline")}
+        </button>
+        <span className="wc-engine">{t("Auto underline · Jump back")}</span>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M3 功能说明与验证报告 — FSRS-6 间隔复习</title>
+<style>
+  :root{--bg:#f7f8fa;--paper:#fff;--ink:#1f2329;--sub:#646a73;--line:#e5e6eb;--brand:#2b5aed;--green:#0a7f5a;--green-soft:#eafaf4;--amber:#b26a00;--amber-soft:#fff7e6;--red:#c0392b;--red-soft:#fdecea;--purple:#7a3fd0;--purple-soft:#f3ecff;--mono:"SFMono-Regular",Consolas,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.75}
+  .wrap{max-width:1040px;margin:0 auto;padding:28px 24px 64px}
+  header{background:linear-gradient(135deg,#2b5aed,#7a3fd0);color:#fff;border-radius:16px;padding:26px 30px;margin-bottom:18px}
+  header h1{margin:0 0 6px;font-size:24px}.sub{opacity:.92;font-size:13px}
+  .stamp{display:inline-block;background:rgba(255,255,255,.18);border-radius:20px;padding:3px 12px;font-size:11.5px;margin-top:12px}
+  section{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 24px;margin-bottom:16px}
+  h2{font-size:17px;margin:0 0 12px;padding-bottom:8px;border-bottom:3px solid var(--brand);display:inline-block}
+  h3{font-size:14px;color:var(--brand);margin:16px 0 6px}
+  p{margin:8px 0}
+  code{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .tag{display:inline-block;border-radius:5px;padding:2px 9px;font-size:11px;font-weight:600}
+  .ok{background:var(--green-soft);color:var(--green)}.no{background:var(--red-soft);color:var(--red)}.p{background:var(--purple-soft);color:var(--purple)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--bg)}
+  .callout{border-left:4px solid var(--brand);background:var(--brand-soft,#eef2ff);padding:10px 14px;border-radius:0 8px 8px 0;font-size:13px;margin:10px 0}
+  .callout.g{border-color:var(--green);background:var(--green-soft)}
+  .callout.a{border-color:var(--amber);background:var(--amber-soft)}
+  .callout.r{border-color:var(--red);background:var(--red-soft)}
+  .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}
+  .kpi div{border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center}
+  .kpi .n{font-size:22px;font-weight:800;color:var(--brand)}.kpi .l{font-size:11px;color:var(--sub)}
+  footer{text-align:center;color:var(--sub);font-size:12px;padding:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>M3 功能说明与验证报告</h1>
+  <div class="sub">英文 PDF 精读辅助工具 · FR-20「生词本 + FSRS-6 间隔复习」闭环</div>
+  <div class="stamp">✅ 官方 ts-fsrs v5.4.2（FSRS-6.0）· 三档复习 · 完整调度状态持久化 · 全量回归通过</div>
+</header>
+
+<section>
+  <h2>结论先行</h2>
+  <div class="callout g"><b>M3 的实质自研核心已落地：</b>把 M2 存下的生词，通过真实 FSRS-6 算法变成「今日待复习 → 逐张评分 → 动态间隔 → 次日再来」的主动复习闭环。侧栏新增「复习」Tab、顶栏新增「今日复习 N」入口；复习状态（稳定性/难度/复习次数/下次复习时间）全部持久化，关掉软件再打开不丢。<b>所有功能均通过可复跑测试，客户体验已截图走查。</b></div>
+  <div class="kpi">
+    <div><div class="n">289</div><div class="l">单元测试通过</div></div>
+    <div><div class="n">9/9</div><div class="l">M3 浏览器验收</div></div>
+    <div><div class="n">7/7</div><div class="l">页内自验收</div></div>
+    <div><div class="n">✓</div><div class="l">tsc + build</div></div>
+  </div>
+</section>
+
+<section>
+  <h2>① 为什么 M3 只做「复习」，不做 OCR</h2>
+  <p>手册第 11 章把 M3 定义为「OCR 与定位复习」（FR-04/15/20/23/25/27/33）。开工前先做了切片核实，避免重复造轮子：</p>
+  <table>
+    <tr><th>手册条目</th><th>核实结果</th><th>本阶段动作</th></tr>
+    <tr><td>OCR 文本层（FR-04/25）</td><td>Folio 基座已内置 Automatic OCR；代码库 <code>src/lib/ocr/</code> 与 OCR 搜索刷新测试都在（手册 22 章已确认）</td><td><span class="tag ok">不重做</span></td></tr>
+    <tr><td>句库回溯跳回原文（FR-15/33）</td><td>M2 已用 <code>markId</code> + <code>reveal()</code> 实现，测试覆盖</td><td><span class="tag ok">已完成</span></td></tr>
+    <tr><td>目录/检索/进度定位（FR-23/27）</td><td>Folio 基座原生具备（Pages/Outline/Search）</td><td><span class="tag ok">复用基座</span></td></tr>
+    <tr><td><b>FSRS 间隔复习（FR-20）</b></td><td>手册称「最大工作量 / 核心自研」，基座无此能力，M2 仅预留字段</td><td><span class="tag p">本阶段实现</span></td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>② 算法选型：踩坑与决策</h2>
+  <div class="callout r"><b>同名包陷阱：</b>npm 上的 <code>fsrs@1.0.0</code> 描述是「fs for react.js」——是被占名的无关包，不是 FSRS 算法。内网镜像下 <code>@fsrs/fsrs</code>、<code>fsrs-v5</code>、<code>fsrs-rs</code> 全部 404。</div>
+  <p>经核实，官方 open-spaced-repetition 组织在 npm 发布的正确包是 <code>ts-fsrs</code>。选定 <b>ts-fsrs@5.4.2</b> 的理由：</p>
+  <table>
+    <tr><th>维度</th><th>结论</th></tr>
+    <tr><td>算法正确性</td><td>官方实现，明确支持 <b>FSRS-6.0</b>（手册 23.2 节最终结论）；实测连续「认识」间隔 2→11→46→163 天，符合 DSR 记忆模型</td></tr>
+    <tr><td>Node 兼容</td><td>v5 要求 Node ≥18（当前 22.22.2 ✓）；v6 要求 Node ≥24，故不选</td></tr>
+    <tr><td>落地原则</td><td>符合手册「复用开源实现、不自己推导公式」；无需内网装原生模块（如 fsrs-rs）</td></tr>
+    <tr><td>三档映射</td><td>不认识=Again(1)、模糊=Hard(2)、认识=Good(3)，保留手册 FR-20 的三档输入，不暴露 Easy</td></tr>
+  </table>
+  <div class="callout a"><b>验证页一致性：</b>验证页内联 <code>ts-fsrs</code> 官方 <b>UMD 构建</b>（70KB），因此页面里的复习计算和桌面端是<b>同一个库、同一套公式</b>，不存在「演示一套、实际另一套」的偏差。</div>
+</section>
+
+<section>
+  <h2>③ 实现内容</h2>
+  <table>
+    <tr><th>层</th><th>文件</th><th>职责</th></tr>
+    <tr><td>算法封装</td><td><code>folio/src/fsrs.ts</code><span class="tag ok">新</span></td><td>Card ↔ 扁平字段互转、三档评分、间隔预览、待复习判定（isDue）；纯函数、可注入时钟</td></tr>
+    <tr><td>数据层</td><td><code>folio/src/collection.ts</code></td><td>VocabEntry 增加 9 个 FSRS 字段（可选，M2 旧数据自动视为新卡，无需迁移）；<code>updateWord</code> 支持写回全套状态</td></tr>
+    <tr><td>会话引擎</td><td><code>folio/src/review.ts</code><span class="tag ok">新</span></td><td>待复习队列、评分写回、今日统计、<code>ReviewSession</code> 会话状态机</td></tr>
+    <tr><td>UI</td><td><code>folio/src/ReviewPanel.tsx</code><span class="tag ok">新</span></td><td>单卡居中 + 三档按钮（带间隔提示）+ 进度条 + 回原文 + 完成结算</td></tr>
+    <tr><td>接线</td><td><code>Sidebar.tsx</code> / <code>App.tsx</code></td><td>侧栏「复习」Tab（待复习数角标）、顶栏「今日复习 N」入口、状态刷新回调</td></tr>
+    <tr><td>样式</td><td><code>reading-tools.css</code> / <code>styles.css</code></td><td>复习卡片/按钮/进度条/角标，全部用 CSS 变量适配明暗主题</td></tr>
+  </table>
+  <h3>复习闭环如何工作</h3>
+  <p>加入生词本的词 <code>nextReview=null</code> → 立刻进入待复习队列 → 用户评「认识/模糊/不认识」→ <code>scheduleReview</code> 用真实 FSRS-6 算出新的稳定性/难度与下次复习时间 → 写回 IndexedDB → 顶栏与侧栏计数即时刷新 → 到期后才再次进队列。评「不认识」会进入学习步（十几分钟后），因此次日打开仍在待复习列表（T-12）。</p>
+</section>
+
+<section>
+  <h2>④ 验证结果（全部可复跑）</h2>
+  <table>
+    <tr><th>验证</th><th>命令</th><th>结果</th></tr>
+    <tr><td>FSRS 算法单测</td><td><code>npx vitest run src/fsrs.test.ts</code></td><td><span class="tag ok">9/9</span></td></tr>
+    <tr><td>复习引擎单测</td><td><code>npx vitest run src/review.test.ts</code></td><td><span class="tag ok">6/6</span></td></tr>
+    <tr><td>全量单测</td><td><code>npm test -- --run</code></td><td><span class="tag ok">22 文件 / 289 例</span></td></tr>
+    <tr><td>类型 + 构建</td><td><code>npx tsc --noEmit</code> / <code>npm run build</code></td><td><span class="tag ok">通过</span></td></tr>
+    <tr><td>M3 浏览器验收</td><td><code>node verify-m3-browser.mjs</code></td><td><span class="tag ok">9/9</span></td></tr>
+    <tr><td>页内自验收</td><td><code>verify-m3.html</code> 点「运行全部验收」</td><td><span class="tag ok">7/7</span></td></tr>
+    <tr><td>回归：M1 词典 / M2 浏览器 / 手势</td><td><code>verify-dictionary-test.cjs</code> / <code>verify-m2-browser.mjs</code> / <code>verify-gesture-test.mjs</code></td><td><span class="tag ok">12/12 · 12/12 · 6/6</span></td></tr>
+  </table>
+  <p class="sub">M3 浏览器验收覆盖：引擎版本、页内 7 项、加词入队、评分写回与进度、整轮结算、T-12 次日队列、跨页面重开持久化、成熟卡间隔推后、无运行时错误。</p>
+</section>
+
+<section>
+  <h2>⑤ 客户体验自测（截图走查）</h2>
+  <p>用 <code>m3-ux-shots.mjs</code> 截了 5 张真实渲染图并逐张检查，存于 <code>m3-shots/</code>：</p>
+  <table>
+    <tr><th>场景</th><th>走查结论</th></tr>
+    <tr><td>空状态</td><td>「今日无待复习」提示清晰，引导加词</td></tr>
+    <tr><td>复习卡片</td><td>单词居中突出、音标/释义/出处层次分明；三档按钮红/黄/绿区分直观，每档下方显示 FSRS 预测间隔</td></tr>
+    <tr><td>评分反馈</td><td>评完即时显示「已按 X 安排，N 天后再见」，反馈明确</td></tr>
+    <tr><td>完成结算</td><td>显示总数与三档分布，可「再来一轮」</td></tr>
+    <tr><td>自动化验收</td><td>7 条测试逐条绿勾，结果一目了然</td></tr>
+  </table>
+  <div class="callout g"><b>体验取舍：</b>新词第一次评「认识」的间隔显示为「1 天」，是因为 FSRS 学习步是 10 分钟后（向上取整显示 1 天）——这是科学的短时记忆安排，不是 bug；连续复习后会自然拉长到 2/11/46/163 天。</div>
+</section>
+
+<section>
+  <h2>⑥ 边界与后续</h2>
+  <table>
+    <tr><th>项</th><th>说明</th></tr>
+    <tr><td>参数个性化</td><td>当前用 FSRS-6 官方默认 17 权重、目标保留率 90%。手册提到"积累个人复习记录后可优化参数"——属于后续增强（需训练流程），本阶段未做。</td></tr>
+    <tr><td>Easy 档</td><td>手册固定三档，故未暴露 ts-fsrs 的第四档 Easy；如需可一行配置开启。</td></tr>
+    <tr><td>句库复习</td><td>M3 复习对象为生词（FR-20）；句库目前仅收藏+回溯，未纳入 SRS 队列。</td></tr>
+    <tr><td>M3 剩余项</td><td>OCR / 目录检索定位 → 经核实基座已覆盖或 M2 已实现，无需重复开发。</td></tr>
+    <tr><td>M4（下一阶段）</td><td>多色高亮、导出 Anki/CSV（FSRS 字段已就位，可直接映射）、多主题、本地轻量句翻译、打包发布。</td></tr>
+  </table>
+</section>
+
+<footer>M3 功能说明与验证报告 · 2026-12-12 · 英文 PDF 精读辅助工具</footer>
+</div>
+</body>
+</html>

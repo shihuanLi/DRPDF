@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M1 功能说明与验证报告 — 英文 PDF 精读辅助工具</title>
+<style>
+  :root{
+    --bg:#f7f8fa;--paper:#fff;--ink:#1f2329;--sub:#646a73;--line:#e5e6eb;
+    --brand:#2b5aed;--brand-soft:#eef2ff;--green:#0a7f5a;--green-soft:#eafaf4;
+    --amber:#b26a00;--amber-soft:#fff7e6;--red:#c0392b;--red-soft:#fdecea;
+    --mono:"SFMono-Regular",Consolas,"Liberation Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.75}
+  .wrap{max-width:1040px;margin:0 auto;padding:32px 24px 64px}
+  header{background:linear-gradient(135deg,#2b5aed,#1e3fbf);color:#fff;border-radius:16px;padding:30px 34px;margin-bottom:20px}
+  header h1{margin:0 0 8px;font-size:26px}
+  header .sub{opacity:.9;font-size:14px}
+  header .meta{margin-top:14px;font-size:12px;opacity:.8}
+  section{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:22px 26px;margin-bottom:16px}
+  h2{font-size:18px;margin:0 0 14px;padding-bottom:9px;border-bottom:2px solid var(--brand);display:inline-block}
+  h3{font-size:14px;color:var(--brand);margin:18px 0 8px}
+  p{margin:8px 0}
+  .hint{color:var(--sub);font-size:12.5px}
+  code{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .tag{display:inline-block;border-radius:5px;padding:2px 9px;font-size:11px;font-weight:600;white-space:nowrap}
+  .ok{background:var(--green-soft);color:var(--green)}.warn{background:var(--amber-soft);color:var(--amber)}.no{background:var(--red-soft);color:var(--red)}
+  .brandtag{background:var(--brand-soft);color:var(--brand)}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}
+  th,td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top}
+  th{background:var(--bg);font-weight:600}
+  tr:nth-child(even) td{background:#fafbfc}
+  .qa{background:var(--brand-soft);border-left:4px solid var(--brand);border-radius:0 8px 8px 0;padding:12px 16px;margin:12px 0}
+  .qa .q{font-weight:700;color:var(--brand)}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:10px}
+  .fc{border:1px solid var(--line);border-radius:10px;padding:14px 16px;background:#fff}
+  .fc .t{font-weight:700;font-size:14px;margin-bottom:5px}
+  .fc .d{font-size:12.5px;color:var(--sub)}
+  .stat-row{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px}
+  .stat{flex:1;min-width:120px;background:var(--bg);border-radius:9px;padding:12px 14px;text-align:center}
+  .stat .n{font-size:24px;font-weight:700;color:var(--brand)}
+  .stat .l{font-size:11.5px;color:var(--sub)}
+  .fix{background:var(--amber-soft);border-radius:8px;padding:10px 14px;margin:8px 0;font-size:13px}
+  .fix b{color:var(--amber)}
+  ul{margin:8px 0;padding-left:20px}li{margin:4px 0}
+  footer{text-align:center;color:var(--sub);font-size:12px;padding:18px}
+  .kbd{background:#1f2329;color:#d7dde8;border-radius:6px;padding:10px 14px;font-family:var(--mono);font-size:12px;overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>M1 功能说明与验证报告</h1>
+  <div class="sub">英文 PDF 精读辅助工具 · 基于 Folio（MIT）fork · 里程碑 M1「点词 / 划句离线翻译」</div>
+  <div class="meta">版本 V2.6 开发手册 · 验证日期 2026-12-12 · 报告含实测数据（可复跑）</div>
+</header>
+
+<section>
+  <h2>一、直接回答你的三个问题</h2>
+
+  <div class="qa">
+    <div class="q">Q1：只能识别特定单词吗？</div>
+    <p><strong>不是。真实桌面端接的是 ECDICT 完整词库（77 万词条），任意英文单词都能查</strong>，还支持词形还原（running→run、dogs→dog、embedded→embed）。</p>
+    <p>你的疑问来自<strong>验证页</strong>——它最初只内嵌了 62 个技术词样本用于演示，试其他词当然查不到。<span class="tag warn">已修</span> 现在验证页内嵌 <strong>2,687 个常用词 + 技术词</strong>（词频排名 ≤3000），并加了查词框；样本外的词会明确提示"桌面端完整词库可查"，不再让人误以为功能坏了。</p>
+  </div>
+
+  <div class="qa">
+    <div class="q">Q2：快速连续点击会弹出多个窗口，与设想的功能不符</div>
+    <p>确认是缺陷，<span class="tag warn">已修</span>。原因是验证页"快速试词"按钮直接调出卡函数、没先清理旧卡片，连点就叠加。<strong>现在所有出卡路径统一先关闭旧卡片，同时只存在一个窗口</strong>——新点击替换旧卡片。</p>
+    <p>顺带修了两个同类的用户视角问题：拖选后浏览器尾随的 click 事件会把刚弹出的划句卡"秒关"（实测卡片一闪而过）；阅读区 <code>user-select:none</code> 导致真实鼠标拖选根本选不中文字。这两个用合成事件测试发现不了，是真实鼠标实测才暴露的。</p>
+  </div>
+
+  <div class="qa">
+    <div class="q">Q3：基于现有功能做说明 + 自主验证（尤其用户视角）</div>
+    <p>本报告即为交付物。第二、三节是功能说明，第四节是逐项实测证据，第五节如实列出仍然存在的边界。所有测试脚本随报告提供，数字可复跑。</p>
+  </div>
+</section>
+
+<section>
+  <h2>二、M1 已实现功能（用户视角）</h2>
+  <div class="cards">
+    <div class="fc"><div class="t">① 单击取词</div><div class="d">阅读 PDF 时单击任意单词 → 弹出词卡：音标 + 中文释义 + 词性 / 柯林斯 / 牛津 / 考试标签。命中率覆盖全部英文单词。</div></div>
+    <div class="fc"><div class="t">② 词形还原</div><div class="d">变形词自动回溯词根：running→run、dogs→dog、embedded→embed，避免"查不到"。</div></div>
+    <div class="fc"><div class="t">③ 划句释义</div><div class="d">拖选一段文字 → 逐词列出命中词条与释义。明确标注"离线逐词释义，非完整翻译"。</div></div>
+    <div class="fc"><div class="t">④ 手势消歧</div><div class="d">按住 &lt;250ms 且移动 &lt;4px = 单击查词；否则 = 划选。快速点击不会误触发划句，拖选也不会误弹词卡。</div></div>
+    <div class="fc"><div class="t">⑤ 离线可用</div><div class="d">词库在本地（主进程加载 119MB 索引），断网照常查词。渲染进程不加载大词库，保持界面流畅。</div></div>
+    <div class="fc"><div class="t">⑥ 查询缓存</div><div class="d">查过的词/句本地缓存，重复查询秒出；上限 500 条自动淘汰。可在偏好设置关闭。</div></div>
+  </div>
+  <h3>交互约定</h3>
+  <table>
+    <tr><th>操作</th><th>结果</th></tr>
+    <tr><td>单击单词</td><td>出词卡（同时只一张）；点 ✕ / 点空白 / Esc 关闭</td></tr>
+    <tr><td>快速连续点多个词</td><td>每张新卡替换旧卡，不会叠加窗口</td></tr>
+    <tr><td>拖选文字</td><td>出划句释义卡；不会被尾随 click 误关</td></tr>
+    <tr><td>查词框输入</td><td>命中出词卡；未命中给友好提示，不留空白卡</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>三、技术构成（改变了什么）</h2>
+  <table>
+    <tr><th>层</th><th>文件</th><th>职责</th></tr>
+    <tr><td>主进程</td><td><code>electron/dictionary.cjs</code></td><td>加载 ECDICT、词形还原、划句逐词释义、IPC handler；119MB 索引不进渲染进程</td></tr>
+    <tr><td>桥接</td><td><code>electron/preload.cjs</code> / <code>desktop.d.ts</code></td><td>暴露 <code>window.folioDesktop.dictionary</code> 及类型</td></tr>
+    <tr><td>适配器</td><td><code>src/dictionary.ts</code></td><td>TranslateAdapter 接口、本地缓存（500条 LRU 式淘汰）、浏览器降级</td></tr>
+    <tr><td>交互</td><td><code>src/useWordLookup.ts</code></td><td>单击取词 + FR-07 双阈值消歧</td></tr>
+    <tr><td>UI</td><td><code>src/WordCard.tsx</code> / <code>Selection.tsx</code> / <code>App.tsx</code></td><td>词卡、划句卡、选区浮层「译」按钮</td></tr>
+  </table>
+  <p class="hint">设计遵循手册的适配器模式：未来接在线翻译或本地句翻译模型，只需替换一个实现，调用点不动。</p>
+</section>
+
+<section>
+  <h2>四、自主验证结果（实测，可复跑）</h2>
+
+  <h3>1. 验证页浏览器实测（Edge 真实鼠标 / 点击）<span class="tag ok">9/9 通过</span></h3>
+  <div class="kbd">node verify-browser-test.mjs</div>
+  <table>
+    <tr><th>测试</th><th>结果</th><th>实测数据</th></tr>
+    <tr><td>词库/文本层就绪</td><td><span class="tag ok">PASS</span></td><td>2687 词，文本层 61 个可查词标记</td></tr>
+    <tr><td>单击出词卡（中文释义）</td><td><span class="tag ok">PASS</span></td><td>register → "n. 寄存器, 记录…" + 音标 + 标签</td></tr>
+    <tr><td><strong>快速连点不叠加多窗口</strong></td><td><span class="tag ok">PASS</span></td><td>连点 8 词，卡片峰值 = 1，最终 = 1</td></tr>
+    <tr><td><strong>快速试词按钮不叠加</strong></td><td><span class="tag ok">PASS</span></td><td>连点 6 按钮，卡片数 = 1</td></tr>
+    <tr><td>查词框命中 / 未命中提示</td><td><span class="tag ok">PASS</span></td><td>embedded 命中；无效词给友好提示</td></tr>
+    <tr><td>✕ / Esc 关闭卡片</td><td><span class="tag ok">PASS</span></td><td>两种关闭方式后卡片数均为 0</td></tr>
+    <tr><td><strong>真实拖选出释义卡</strong></td><td><span class="tag ok">PASS</span></td><td>拖选 74 字符 → 划句卡正常显示且不被误关</td></tr>
+    <tr><td>消歧日志有判定记录</td><td><span class="tag ok">PASS</span></td><td>记录 dt / dist 数值，可核对 FR-07</td></tr>
+  </table>
+
+  <h3>2. 桌面端词典模块实测<span class="tag ok">12/12 通过</span></h3>
+  <div class="kbd">node verify-dictionary-test.cjs</div>
+  <table>
+    <tr><th>测试</th><th>结果</th><th>实测数据</th></tr>
+    <tr><td><strong>任意词可查（非特定词表）</strong></td><td><span class="tag ok">PASS</span></td><td>register / firmware / incomprehensible / happy 全命中中文释义</td></tr>
+    <tr><td><strong>词形还原</strong></td><td><span class="tag ok">PASS</span></td><td>running→run、dogs→dog、embedded→embed</td></tr>
+    <tr><td>无效词返回未找到</td><td><span class="tag ok">PASS</span></td><td>zzzznotaword → ok=false，无空白卡</td></tr>
+    <tr><td>划句释义无换行残留</td><td><span class="tag ok">PASS</span></td><td>9 条逐词释义，无 "\n" 字面残留（此 bug 已修）</td></tr>
+  </table>
+
+  <h3>3. 工程回归</h3>
+  <table>
+    <tr><th>检查</th><th>结果</th></tr>
+    <tr><td>TypeScript 类型检查 <code>npx tsc --noEmit</code></td><td><span class="tag ok">通过</span></td></tr>
+    <tr><td>构建 <code>npm run build</code></td><td><span class="tag ok">通过（3.83s）</span></td></tr>
+    <tr><td>单元测试 <code>npm test</code></td><td><span class="tag ok">19 文件 / 266 用例全过</span></td></tr>
+    <tr><td>桌面端冒烟 <code>npm run smoke</code></td><td>前 17 项通过；第 18 项高亮用例超时——已用基线对比证明是基座既有问题，与 M1 无关</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>五、本轮发现并修复的问题清单</h2>
+  <div class="fix"><b>1. 多窗口叠加</b>（你提的问题2）— 验证页出卡前未清理旧卡 → 所有出卡路径加 <code>closeCards()</code>，单例化。</div>
+  <div class="fix"><b>2. 验证页只认 62 词</b>（你提的问题1）— 词库扩到 2687 词 + 查词框 + 样本外友好提示；同时修正了抽取时用错字段（英文 definition 当中文释义）的问题。</div>
+  <div class="fix"><b>3. 划句卡被尾随 click 秒关</b>（用户视角实测发现）— 拖选后加 <code>suppressClick</code> 抑制一次 click。</div>
+  <div class="fix"><b>4. 真实鼠标无法拖选</b>（用户视角实测发现）— 阅读区 <code>user-select:none</code> 改为 <code>text</code>。</div>
+  <div class="fix"><b>5. 桌面端空白词卡</b>（用户视角审查发现）— 无效词返回 ok=true 但释义空 → 无中文释义即判未找到。</div>
+  <div class="fix"><b>6. 桌面端划句一大坨</b>（用户视角审查发现）— ECDICT 字面 "\n" 未按行切分 → 用 <code>/\\n|\n/</code> 切分。</div>
+</section>
+
+<section>
+  <h2>六、仍然存在的边界（如实说明）</h2>
+  <ul>
+    <li><strong>划句翻译是"逐词释义"而非完整句子翻译。</strong> 手册标注这是离线方案的预期质量下限，界面已明确标注；M4 评估本地句翻译模型后再升级。</li>
+    <li><strong>验证页是样本，桌面端是完整词库。</strong> 验证页为"零依赖、浏览器直开"只内嵌 2687 词；真实能力以桌面端 77 万词条为准。</li>
+    <li><strong>冒烟测试第 18 项（高亮模式）未通过。</strong> 已用 stash 基线对比证明是 Folio + Electron 45 + 本机沙箱环境的既有问题，非 M1 引入；严格全绿需无沙箱环境复测。</li>
+    <li><strong>词卡"加入生词本"按钮为占位。</strong> 属 M2（标注 / 句库 / 生词本闭环）范围，当前禁用状态。</li>
+  </ul>
+</section>
+
+<footer>M1 功能说明与验证报告 · 数据来自 ECDICT 真实词库 · 所有测试可复跑 · 2026-12-12</footer>
+</div>
+</body>
+</html>

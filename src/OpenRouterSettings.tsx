@@ -10,11 +10,19 @@ interface PickerProps {
   load: () => Promise<{ models?: OpenRouterModel[]; error?: string }>;
   validId: (id: string) => boolean;
   idExample: string;
+  /** Used when the person hasn't picked a model yet (built-in provider presets). */
+  defaultModel?: string;
 }
 
 /** Searches the provider's models, or takes a typed model ID. Shared by Gemini, OpenRouter and custom endpoints. */
-export function ModelPicker({ storageKey, load, validId, idExample }: PickerProps) {
-  const [model, setModel] = useState(() => readSetting(storageKey) ?? "");
+export function ModelPicker({ storageKey, load, validId, idExample, defaultModel }: PickerProps) {
+  const [model, setModel] = useState(() => readSetting(storageKey) || defaultModel || "");
+  // A preset `defaultModel` is only shown by the state initializer above; persist it so the
+  // Ask AI panel (which reads this key from localStorage) sees the same model as Settings.
+  // Without this, a freshly connected Chinese provider shows "deepseek-chat" but AI stays locked.
+  useEffect(() => {
+    if (model && !readSetting(storageKey)) saveAiPreference(storageKey, model);
+  }, [model, storageKey]);
   const [editing, setEditing] = useState(!model);
   const [query, setQuery] = useState("");
   const [models, setModels] = useState<OpenRouterModel[]>([]);

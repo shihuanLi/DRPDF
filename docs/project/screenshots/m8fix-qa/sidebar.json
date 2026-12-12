@@ -1,0 +1,113 @@
+{
+  "mode": "sidebar",
+  "sample": "E:/AI/workbuddy/APP-PDF/m8fix-probe/90pages.pdf",
+  "dockAtBoot": null,
+  "errors": [],
+  "checks": {
+    "S0 sidebar is a real scroll container": {
+      "ok": true,
+      "detail": {
+        "scrollHeight": 19740,
+        "clientHeight": 566,
+        "overflowY": "auto",
+        "minHeight": "0px",
+        "overscroll": "contain"
+      }
+    },
+    "S1 shallow scroll moves and does not bounce back after 2.5s": {
+      "ok": true,
+      "detail": {
+        "before": 0,
+        "after": 700,
+        "settled": 700
+      }
+    },
+    "S2 deep scroll renders second-half thumbnails": {
+      "ok": true,
+      "detail": {
+        "scrollTop": 16700,
+        "min": 73,
+        "max": 83
+      }
+    },
+    "S3 clicking a deep thumbnail sets it active": {
+      "ok": true,
+      "detail": {
+        "pick": 78,
+        "activeAfter": "78",
+        "pageAfter": null,
+        "error": null
+      }
+    },
+    "S4 programmatic auto-reveal still works outside the 1.5s guard": {
+      "ok": true,
+      "detail": {
+        "parked": 0,
+        "pageBefore": null,
+        "pageAfterNav": "79",
+        "navKey": "ArrowRight",
+        "revealed": 16909,
+        "active": "79"
+      }
+    },
+    "Z0 no renderer page errors": {
+      "ok": true,
+      "detail": []
+    }
+  },
+  "data": {
+    "pdfOpened": {
+      "thumbs": 7,
+      "page": null,
+      "textSpans": 2
+    },
+    "geom": {
+      "scrollHeight": 19740,
+      "clientHeight": 566,
+      "overflowY": "auto",
+      "minHeight": "0px",
+      "overscroll": "contain"
+    },
+    "shallow": {
+      "before": 0,
+      "after": 700,
+      "settled": 700
+    },
+    "deep": {
+      "scrollTop": 16700,
+      "keys": [
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83
+      ],
+      "active": null
+    },
+    "deepClick": {
+      "pick": 78,
+      "activeAfter": "78",
+      "pageAfter": null,
+      "error": null
+    },
+    "autoReveal": {
+      "parked": 0,
+      "pageBefore": null,
+      "pageAfterNav": "79",
+      "navKey": "ArrowRight",
+      "revealed": 16909,
+      "active": "79"
+    }
+  },
+  "summary": {
+    "total": 6,
+    "passed": 6,
+    "failed": []
+  }
+}

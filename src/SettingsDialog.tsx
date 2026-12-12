@@ -1,10 +1,12 @@
 import { clearRecognizedText } from "./recent";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Modal } from "./Dialogs";
-import { AGY_URL, CLAUDE_CODE_URL, PROVIDERS, savedGeminiMode, savedProvider, saveAiPreference, signInChatGPT, subscribeAiPreferences, USAGE_URL, type AiProvider } from "./ai";
+import { AGY_URL, CLAUDE_CODE_URL, CN_PROVIDERS, PROVIDERS, isCnProvider, savedGeminiMode, savedProvider, saveAiPreference, signInChatGPT, subscribeAiPreferences, USAGE_URL, type AiProvider } from "./ai";
 import { OpenRouterSettings } from "./OpenRouterSettings";
 import { GeminiSettings } from "./GeminiSettings";
 import { CustomEndpointSettings } from "./CustomEndpointSettings";
+import { ChineseProviderSettings } from "./ChineseProviderSettings";
+import { getLocale, setLocale, subscribeLocale, useT, type Locale } from "./i18n";
 import { updateSummary } from "./updates";
 import { readSignatures } from "./signatures";
 import { ScanLanguagePicker } from "./ScanLanguagePicker";
@@ -17,6 +19,11 @@ interface Props {
   initialSection?: "General" | "Ask AI";
   theme: string;
   onTheme: (theme: "light" | "dark") => void;
+  /** M7: background palette and where lookup cards appear. */
+  bgTheme: string;
+  onBgTheme: (theme: string) => void;
+  cardDock: "float" | "side";
+  onCardDock: (dock: "float" | "side") => void;
   night: boolean;
   onNight: (on: boolean) => void;
   wheelPaging: boolean;
@@ -24,6 +31,8 @@ interface Props {
   scanLanguages: ScanLanguage[];
   onScanLanguages: (languages: ScanLanguage[]) => void;
   onOpenChangelog: () => void;
+  onBackup?: () => void;
+  onRestore?: () => void;
   onClose: () => void;
 }
 
@@ -151,9 +160,11 @@ function StoredData() {
   </details>;
 }
 
-export function SettingsDialog({ initialSection = "General", theme, onTheme, night, onNight, wheelPaging, onWheelPaging, scanLanguages, onScanLanguages, onOpenChangelog, onClose }: Props) {
+export function SettingsDialog({ initialSection = "General", theme, onTheme, bgTheme, onBgTheme, cardDock, onCardDock, night, onNight, wheelPaging, onWheelPaging, scanLanguages, onScanLanguages, onOpenChangelog, onBackup, onRestore, onClose }: Props) {
   const desktop = window.folioDesktop;
   const ai = desktop?.ai;
+  const t = useT();
+  const locale = useSyncExternalStore(subscribeLocale, getLocale);
   const [error, setError] = useState<string | null>(null);
   const [ocrCleared, setOcrCleared] = useState(false);
   const [section, setSection] = useState<"General" | "Ask AI" | "Storage">(initialSection);
@@ -192,24 +203,39 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
   const [signatures, setSignatures] = useState(readSignatures);
 
   return (
-    <Modal title="Settings" onClose={onClose}>
+    <Modal title={t("Settings")} onClose={onClose}>
       <div className="settings">
         <nav className="settings-nav" aria-label="Settings sections">
           {(["General", "Ask AI", "Storage"] as const).filter(name => name !== "Ask AI" || ai).map(name =>
             <button key={name} type="button" aria-current={section === name ? "page" : undefined}
-              onClick={() => { setSection(name); setError(null); }}>{name}</button>)}
+              onClick={() => { setSection(name); setError(null); }}>{t(name)}</button>)}
         </nav>
-        {section === "General" && <><Section title="Appearance">
-          <Row label="Theme">
-            <Choice label="Theme" value={theme === "dark" ? "dark" : "light"} onChange={onTheme}
-              options={[{ id: "light", name: "Light" }, { id: "dark", name: "Dark" }]} />
+        {section === "General" && <><Section title={t("Appearance")}>
+          <Row label={t("Theme")}>
+            <Choice label={t("Theme")} value={theme === "dark" ? "dark" : "light"} onChange={onTheme}
+              options={[{ id: "light", name: t("Light") }, { id: "dark", name: t("Dark") }]} />
+          </Row>
+          <Row label={t("Background theme")} hint={t("Changes the app background and panels; PDF page colors stay untouched.")}>
+            <Choice label={t("Background theme")} value={bgTheme} onChange={onBgTheme}
+              options={theme === "dark"
+                ? [{ id: "default", name: t("Default") }, { id: "navy", name: t("Deep navy") }]
+                : [{ id: "default", name: t("Default") }, { id: "sepia", name: t("Sepia") },
+                   { id: "slate", name: t("Slate") }, { id: "mint", name: t("Mint") }]} />
+          </Row>
+          <Row label={t("Language")} hint={t("Applies to menus and buttons. PDF text and dictionary meanings are unchanged.")}>
+            <Choice label={t("Language")} value={locale} onChange={(next: string) => setLocale(next as Locale)}
+              options={[{ id: "en", name: "English" }, { id: "zh", name: "简体中文" }]} />
           </Row>
           <Row label="PDF dark mode" hint="Dims bright pages for night reading. Images keep their colors.">
             <Switch label="PDF dark mode" checked={night} onChange={onNight} />
           </Row>
         </Section>
 
-        <Section title="Reading">
+        <Section title={t("Reading")}>
+          <Row label={t("Card position")} hint={t("Show word cards in the left panel instead of floating over the PDF.")}>
+            <Choice label={t("Card position")} value={cardDock} onChange={onCardDock}
+              options={[{ id: "float", name: t("Floating") }, { id: "side", name: t("Left panel") }]} />
+          </Row>
           <Row label="Scroll one page at a time" hint="Turn a page with each mouse wheel click or trackpad swipe.">
             <Switch label="Scroll one page at a time" checked={wheelPaging} onChange={onWheelPaging} />
           </Row>
@@ -222,7 +248,7 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
 
         {ai && section === "Ask AI" && (
           <section className="settings-section">
-            <Row label="Provider">
+            <Row label={t("Provider")}>
               <select aria-label="Ask AI provider" className="ai-provider" value={provider} onChange={event => {
                 const next = event.target.value as AiProvider;
                 setProvider(next); setError(null); saveAiPreference("folio:ai-provider", next);
@@ -278,19 +304,36 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
               onConfigured={configured => setAiStatus({ ...aiStatus, openrouter: { configured } })} /> : <p className="settings-hint">Checking connection…</p>)}
             {provider === "custom" && (aiStatus ? <CustomEndpointSettings ai={ai} status={aiStatus.custom}
               onStatus={custom => setAiStatus({ ...aiStatus, custom })} /> : <p className="settings-hint">Checking connection…</p>)}
+            {isCnProvider(provider) && (() => {
+              const cn = provider as CnProvider;
+              const meta = CN_PROVIDERS.find((p) => p.id === cn)!;
+              const cnStatus = aiStatus?.[cn];
+              return cnStatus ? <ChineseProviderSettings ai={ai} provider={cn} label={PROVIDERS[cn]}
+                baseUrl={meta.baseUrl} defaultModel={meta.defaultModel} keyUrl={meta.keyUrl} status={cnStatus}
+                onStatus={(next) => setAiStatus({ ...aiStatus!, [cn]: next })} />
+                : <p className="settings-hint">Checking connection…</p>;
+            })()}
           </section>
         )}
 
-        {section === "Storage" && <><StoredData /><Section title="Recognized text">
+        {section === "Storage" && <>
+        {(onBackup || onRestore) && <Section title={t("Backup & restore (vocabulary & sentences)")}>
+          <p className="search-hint">{t("Export all vocabulary and saved sentences to one JSON file, or restore from a previous backup. Import replaces the current collections.")}</p>
+          <div className="settings-row-actions">
+            {onBackup && <button className="btn ghost" onClick={onBackup}><Icon name="download" size={14} /> {t("Export JSON backup")}</button>}
+            {onRestore && <button className="btn ghost" onClick={onRestore}><Icon name="upload" size={14} /> {t("Restore from JSON…")}</button>}
+          </div>
+        </Section>}
+        <StoredData /><Section title={t("Recognized text")}>
           <Row label="Saved recognized text" hint={ocrCleared ? "Saved recognized text has been removed." : "Recognized text is stored on this device so you can search it later."}>
             <button className="btn ghost" onClick={async () => {
               try { await clearRecognizedText(); setOcrCleared(true); setError(null); }
               catch { setError("Couldn't clear saved recognized text. Please try again."); }
-            }}>Clear saved text</button>
+            }}>{t("Clear saved text")}</button>
           </Row>
         </Section>
 
-        <Section title="Signatures">
+        <Section title={t("Signatures")}>
           <p className="search-hint">{signatures.length ? "Saved on this device without encryption." : "No saved signatures. You can remember one when you sign a document."}</p>
           {signatures.map(signature => <Row key={signature.key} label={signature.name}
             hint={<img className="settings-signature-preview" src={signature.url} alt="" />}>
@@ -302,7 +345,7 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, nig
         </Section></>}
 
         {desktop && section === "General" && (
-          <Section title="Updates">
+          <Section title={t("Updates")}>
             {updatable && (
               <Row label="Automatic updates" hint={autoUpdate === false
                 ? "Off: no background checks or downloads. You can still check manually."

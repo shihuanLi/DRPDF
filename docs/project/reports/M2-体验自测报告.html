@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M2 用户体验自测报告</title>
+<style>
+  :root{--bg:#f7f8fa;--paper:#fff;--ink:#1f2329;--sub:#646a73;--line:#e5e6eb;--brand:#2b5aed;--green:#0a7f5a;--green-soft:#eafaf4;--amber:#b26a00;--amber-soft:#fff7e6;--red:#c0392b;--red-soft:#fdecea;--mono:"SFMono-Regular",Consolas,monospace}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px;line-height:1.75}
+  .wrap{max-width:1000px;margin:0 auto;padding:28px 24px 64px}
+  header{background:linear-gradient(135deg,#0a7f5a,#2b5aed);color:#fff;border-radius:16px;padding:26px 30px;margin-bottom:18px}
+  header h1{margin:0 0 6px;font-size:24px}.sub{opacity:.92;font-size:13px}
+  .stamp{display:inline-block;background:rgba(255,255,255,.18);border-radius:20px;padding:3px 12px;font-size:11.5px;margin-top:12px}
+  section{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:20px 24px;margin-bottom:16px}
+  h2{font-size:17px;margin:0 0 12px;padding-bottom:8px;border-bottom:3px solid var(--brand);display:inline-block}
+  h3{font-size:14px;color:var(--brand);margin:16px 0 6px}
+  code{font-family:var(--mono);font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+  .tag{display:inline-block;border-radius:5px;padding:2px 9px;font-size:11px;font-weight:600;white-space:nowrap}
+  .ok{background:var(--green-soft);color:var(--green)}.warn{background:var(--amber-soft);color:var(--amber)}.no{background:var(--red-soft);color:var(--red)}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:8px}
+  th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+  th{background:var(--bg)}
+  .callout{border-left:4px solid var(--red);background:var(--red-soft);padding:10px 14px;border-radius:0 8px 8px 0;font-size:13px;margin:10px 0}
+  .callout.g{border-color:var(--green);background:var(--green-soft)}
+  .callout.a{border-color:var(--amber);background:var(--amber-soft)}
+  .kpi{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:12px 0}
+  .kpi div{border:1px solid var(--line);border-radius:10px;padding:12px;text-align:center}
+  .kpi .n{font-size:24px;font-weight:800;color:var(--green)}.kpi .l{font-size:11.5px;color:var(--sub)}
+  .shot{border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0;font-size:12px;color:var(--sub)}
+  footer{text-align:center;color:var(--sub);font-size:12px;padding:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>M2 用户体验自测报告</h1>
+  <div class="sub">英文 PDF 精读辅助工具 · 用户视角走查 · 不是"功能跑通就算"，而是"用起来顺不顺"</div>
+  <div class="stamp">🔍 真实浏览器截图 + 逐场景操作 · 发现并修复 3 个体验缺陷</div>
+</header>
+
+<section>
+  <h2>① 为什么做这轮</h2>
+  <p>此前 M1/M2 做的是<b>功能自测</b>：闭环走通、单测 274/274、浏览器 10/10——这些证明"功能是对的"，但证明不了"用户用着舒服"。你问到客户体验感，我承认这块之前只顺手修了几个卡点、没系统走查，于是补做了这一轮。</p>
+  <div class="callout a"><b>方法</b>：用 Edge 真实渲染 → 截 7 张关键状态图肉眼审查 → 针对可疑点写脚本实测量化（如 Esc 是否真的关卡、删除按钮间距）→ 修复 → 回归。全部基于用户真实操作路径，不用合成事件自欺欺人。</div>
+  <div class="kpi">
+    <div><div class="n">7</div><div class="l">状态截图逐一审查</div></div>
+    <div><div class="n">3</div><div class="l">发现并修复的体验缺陷</div></div>
+    <div><div class="n">12/12</div><div class="l">修复后浏览器实测</div></div>
+  </div>
+</section>
+
+<section>
+  <h2>② 发现的问题（截图实测，不猜）</h2>
+  <table>
+    <tr><th>#</th><th>体验问题</th><th>实测证据</th><th>影响</th></tr>
+    <tr>
+      <td>1</td>
+      <td><b>Esc 关不掉词卡/句卡</b></td>
+      <td>脚本实测：弹出词卡后按 Esc，卡片数 1 → 1（没关）。全局 Escape 分支只处理高亮/笔记/搜索，漏了这两个新浮层</td>
+      <td>用户被卡片挡住正文，只能用鼠标点 ✕ 或空白处——高频操作别扭</td>
+    </tr>
+    <tr>
+      <td>2</td>
+      <td><b>删除一碰就没，无确认</b></td>
+      <td>截图量测：页码 <code>p.12 ↗</code> 右边缘与红色"删除"左边缘 <code>gap=0px</code>，紧挨着；单击立即删除、不可恢复</td>
+      <td>想点"跳回原文"极易误删收藏，且没有撤销——数据丢失</td>
+    </tr>
+    <tr>
+      <td>3</td>
+      <td><b>长释义铺满侧栏</b></td>
+      <td>截图 04-vocab-tab：buffer/volatile 各显示 5-6 行释义，一屏只放得下 2 个词，滚动频繁</td>
+      <td>信息过载，找词效率低</td>
+    </tr>
+  </table>
+</section>
+
+<section>
+  <h2>③ 已做的修复</h2>
+  <table>
+    <tr><th>问题</th><th>修复方案</th><th>涉及文件</th></tr>
+    <tr>
+      <td>Esc 关卡</td>
+      <td>全局 Escape 分支最前面加：<code>if (wordLookup) dismissWord(); else if (sentenceCard) setSentenceCard(null);</code>，优先于其他层。验证页同步加 document keydown</td>
+      <td><code>App.tsx</code> / <code>build-verify-m2.js</code></td>
+    </tr>
+    <tr>
+      <td>删除误触</td>
+      <td>改为<b>两步确认</b>：首次点变红显示"确认?"，3 秒内再点才真删，超时自动复原。没用 Ctrl+Z 撤销方案——该键已被 PDF 编辑占用，不能抢</td>
+      <td><code>CollectionPanel.tsx</code>（ConfirmDelete 组件）/ <code>reading-tools.css</code> / 验证页</td>
+    </tr>
+    <tr>
+      <td>释义过长</td>
+      <td>侧栏释义加 3 行截断 + 悬浮显示全文（title 属性），词卡仍保留 6 行</td>
+      <td><code>CollectionPanel.tsx</code> / <code>reading-tools.css</code> / 验证页</td>
+    </tr>
+  </table>
+  <div class="callout g"><b>设计取舍说明</b>：删除采用"两步确认"而非 confirm 弹窗——弹窗打断阅读流；两步确认轻量、3 秒自动复原，误触成本降到接近 0 又不打扰正常操作。</div>
+</section>
+
+<section>
+  <h2>④ 修复后回归验证</h2>
+  <table>
+    <tr><th>验证项</th><th>结果</th></tr>
+    <tr><td>浏览器实测（Edge + Playwright，含新增 Esc / 两步删除 2 例）</td><td><span class="tag ok">12/12 通过</span></td></tr>
+    <tr><td>类型检查 <code>npx tsc --noEmit</code></td><td><span class="tag ok">通过</span></td></tr>
+    <tr><td>生产构建 <code>npm run build</code></td><td><span class="tag ok">通过</span></td></tr>
+    <tr><td>单元测试 <code>npm test</code>（20 文件）</td><td><span class="tag ok">274/274 通过</span></td></tr>
+    <tr><td>页内自动验收（点「运行全部验收」）</td><td><span class="tag ok">6/6 通过</span></td></tr>
+  </table>
+  <p class="sub">Esc 实测：before=1 → after=0 ✅；两步删除实测：单击后 armed=true 且存储条数不变（1→1）✅。</p>
+</section>
+
+<section>
+  <h2>⑤ 仍有的边界（如实说）</h2>
+  <div class="callout a"><b>窄屏（760px）体验一般</b>：验证页两列布局在窄屏下被挤压，阅读区变窄但可用。真实桌面 App 是全屏宽布局，不受影响——验证页的窄屏是演示局限，非产品缺陷。</div>
+  <div class="callout a"><b>验证页 ≠ 桌面端</b>：验证页为评审演示，用 localStorage 模拟持久化；桌面端用 IndexedDB。两层都各自验证过（浏览器 12/12 + 单测 274），但验证页不覆盖桌面端全部交互（如 PDF 翻页、真实标注渲染）。</div>
+  <div class="callout"><b>删除仍无"已删除可恢复"的全局撤销</b>：两步确认已防误触，但删完想找回只能重新收藏。若后续需要，M3 可加回收站。</div>
+  <div class="callout g"><b>结论</b>：这轮体验自测是值得的——功能测试全绿的情况下，仍揪出 3 个真实用户会抱怨的体验问题并修掉了。现在可以说"体验层也验过了"，不只是"功能跑通了"。</div>
+</section>
+
+<footer>M2 用户体验自测报告 · 截图脚本 ux-audit-shots.mjs · 2026-12-12</footer>
+</div>
+</body>
+</html>
