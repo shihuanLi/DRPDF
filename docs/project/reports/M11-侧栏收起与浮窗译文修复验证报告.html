@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>M11 侧栏收起与浮窗译文修复验证报告</title>
+<style>
+  :root { --ink:#1f2937; --muted:#5b6573; --line:#d9dee6; --bg:#f7f9fc; --panel:#fff; --accent:#c62828; --ok:#137333; --warn:#a86300; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:32px 20px 64px; background:var(--bg); color:var(--ink); font:14px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif; }
+  main { max-width:1100px; margin:0 auto; }
+  header { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:26px 30px; box-shadow:0 2px 12px rgba(31,41,55,.05); }
+  h1 { margin:0 0 8px; font-size:26px; }
+  .sub { color:var(--muted); margin:0; }
+  .badge { display:inline-block; margin-right:8px; padding:2px 10px; border-radius:999px; font-size:12px; background:#eef4ff; color:#174ea6; }
+  .badge.ok { background:#e9f6ec; color:var(--ok); }
+  section { margin-top:22px; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:22px 28px; }
+  h2 { margin:0 0 14px; font-size:18px; border-left:4px solid var(--accent); padding-left:10px; }
+  .callout { border-left:4px solid var(--ok); background:#f1f8f2; padding:12px 16px; border-radius:8px; }
+  table { width:100%; border-collapse:collapse; margin-top:8px; }
+  th,td { border:1px solid var(--line); padding:9px 11px; text-align:left; vertical-align:top; }
+  th { background:#f1f4f8; width:180px; }
+  code { background:#eef1f5; border-radius:4px; padding:1px 5px; font-family:"Cascadia Code",Consolas,monospace; font-size:12.5px; }
+  pre { background:#111827; color:#e5e7eb; border-radius:10px; padding:14px 16px; overflow:auto; font-size:12.5px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  figure { margin:0; border:1px solid var(--line); border-radius:10px; padding:8px; }
+  figure img { display:block; width:100%; border-radius:6px; }
+  figcaption { margin-top:6px; color:var(--muted); font-size:12px; }
+  .pass { color:var(--ok); font-weight:600; }
+  .fail { color:var(--accent); font-weight:600; }
+  footer { margin-top:26px; color:var(--muted); font-size:12px; text-align:center; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>M11 侧栏收起与浮窗译文修复验证报告</h1>
+  <p class="sub"><span class="badge">Folio fork</span><span class="badge ok">12/12 浏览器回归通过</span>2026-12-13 · 真实 Electron 渲染进程 · <code>npm.cmd run app</code> 同源构建路径</p>
+</header>
+
+<section>
+  <h2>一、结论先行</h2>
+  <div class="callout">
+    两个用户反馈问题均已修复并通过复测：<strong>侧边模式下 × 与 Ctrl+X 现在会收起整个译文栏</strong>（不只是清空卡片）；<strong>浮窗模式下长句划选后点“译”，会在页面上显示浮动译文卡</strong>，长原文完整可见，× 可关闭。
+    修复前基线 6/11；修复后 12/12。完整构建通过，单元测试 25 文件 / 318 例全部通过。
+  </div>
+</section>
+
+<section>
+  <h2>二、问题与根因</h2>
+  <table>
+    <tr><th>用户现象</th><th>根因</th><th>修复</th></tr>
+    <tr>
+      <td>侧边窗口模式下，× 或 Ctrl+X 都收不起来。截图中的空态栏一直占位。</td>
+      <td>关闭路径只执行 <code>setSentenceCard(null)</code>，<code>&lt;aside&gt;</code> 外壳由 <code>cardDock === "side"</code> 单独控制，仍保持挂载；用户看到的“收不起来”其实是空壳仍在。</td>
+      <td>新增 <code>translationOpen</code> 状态；<code>×</code> / <code>Ctrl+X</code> 统一走 <code>dismissTranslation()</code>，同时关闭外壳、清空卡片与当前选区；根节点 <code>data-translation</code> 与渲染条件都接入该状态。下一次点词/划句由 <code>translateSelection()</code> 自动重新打开。</td>
+    </tr>
+    <tr>
+      <td>浮窗模式下，长句子翻译功能失效。划选长句、点浮窗“译”后没有任何译文。</td>
+      <td><code>translateSelection()</code> 已写入 <code>sentenceCard</code>，但 <code>SentenceCard</code> 只在 <code>cardDock === "side"</code> 的左侧栏渲染；float 模式没有对应视窗，所以状态更新不可见，表现为按钮失效。</td>
+      <td>为 <code>SentenceCard</code> 增加可选 <code>anchor/stageWidth</code>；float 模式下在 <code>.stage</code> 内渲染 <code>.sentence-card.floating</code>，按选区定位并约束在视口内；点“译”后同时收起工具条，避免遮挡译文。</td>
+    </tr>
+  </table>
+</section>
+
+<section>
+  <h2>三、改动文件</h2>
+  <table>
+    <tr><th>文件</th><th>改动</th></tr>
+    <tr><td><code>src/App.tsx</code></td><td>新增 <code>translationOpen</code> 与 <code>dismissTranslation()</code>；Ctrl+X / × 统一关闭路径；<code>translateSelection()</code> 自动重开侧栏；float 模式渲染浮动 SentenceCard；切换 dock 时重置栏状态。</td></tr>
+    <tr><td><code>src/WordCard.tsx</code></td><td><code>SentenceCard</code> 支持浮窗定位，增加视口底部边界约束；浮窗卡片以 dialog 语义渲染。</td></tr>
+    <tr><td><code>src/reading-tools.css</code></td><td>新增 <code>.sentence-card.floating</code> 样式：绝对定位、层级、最大高度、正文滚动、弹出动画。</td></tr>
+  </table>
+  <p>本次同步提交的历史未入库改动：M9 结构分析 Markdown 渲染（<code>src/structureMarkdown.test.tsx</code> / <code>WordCard.tsx</code>）、中文文案与词查钩子（<code>src/i18n.ts</code> / <code>src/useWordLookup.ts</code>）。</p>
+</section>
+
+<section>
+  <h2>四、验证证据</h2>
+  <table>
+    <tr><th>项目</th><th>结果</th></tr>
+    <tr><td>浏览器回归（修复前基线）</td><td><span class="fail">6/11</span>：S2/S3/S5 关闭失败，F2 浮窗译文无可见卡片</td></tr>
+    <tr><td>浏览器回归（最终构建）</td><td><span class="pass">12/12</span>：侧栏 6 项、浮窗 4 项、候选/无错误 2 项全部通过</td></tr>
+    <tr><td>侧栏宽度采样</td><td>有栏 <code>798px</code> → × 关闭 <code>1098px</code> → 再点词 <code>798px</code> → Ctrl+X <code>1098px</code></td></tr>
+    <tr><td>浮窗长句原文</td><td>QA 捕获 <code>source.length &gt; 60</code>，实际为跨行长句；无渲染进程错误</td></tr>
+    <tr><td>TypeScript + Vite 构建</td><td><span class="pass">通过</span>，最终入口 <code>dist/assets/App-BhekjSLq.js</code></td></tr>
+    <tr><td>Vitest</td><td><span class="pass">25 文件 / 318 例通过</span>，无失败；OCR 测试中的 OffscreenCanvas / 加密 PDF 提示为既有预期 stderr</td></tr>
+  </table>
+
+  <div class="grid">
+    <figure>
+      <img src="../screenshots/m11/01-side-before-close.png" alt="侧栏译文卡片" />
+      <figcaption>01 · 侧栏模式：译文卡片与左侧栏正常显示</figcaption>
+    </figure>
+    <figure>
+      <img src="../screenshots/m11/02-side-after-close.png" alt="侧栏已收起" />
+      <figcaption>02 · 点击 × 后：整栏消失，阅读区扩宽</figcaption>
+    </figure>
+    <figure>
+      <img src="../screenshots/m11/04-float-long-selection.png" alt="浮窗长句选区" />
+      <figcaption>04 · 浮窗模式：跨行长句划选与工具条</figcaption>
+    </figure>
+    <figure>
+      <img src="../screenshots/m11/05-float-long-translation.png" alt="浮窗译文卡片" />
+      <figcaption>05 · 点“译”后：浮窗译文卡完整可见</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
+  <h2>五、复现命令</h2>
+  <pre>cd E:/AI/workbuddy/APP-PDF/folio
+npm.cmd run build
+node docs/project/verify-scripts/verify-m11.mjs
+npm.cmd run test -- --reporter=dot
+npm.cmd run app</pre>
+</section>
+
+<section>
+  <h2>六、边界说明</h2>
+  <p>截图中的 “AI translation” 区域显示 “Connect an AI provider in Settings…” 是因为测试环境未配置 DeepSeek/Kimi 等供应商；浮窗卡片本身与长原文仍正常显示。侧栏的“点其他地方不关闭、切词原地刷新”在本次修复后继续保留，只有显式 × / Ctrl+X 会收起整栏。</p>
+</section>
+
+<footer>英文 PDF 精读辅助工具 · M11 回归修复 · docs/project/reports/M11-侧栏收起与浮窗译文修复验证报告.html</footer>
+</main>
+</body>
+</html>

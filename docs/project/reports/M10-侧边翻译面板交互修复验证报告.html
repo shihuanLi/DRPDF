@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M10 侧边翻译面板交互修复 · 验证报告</title>
+<style>
+  :root{--brand:#e8563f;--brand-soft:#fdece8;--ink:#1c2024;--sub:#5c6670;--line:#e3e6ea;--bg:#f7f8fa;--card:#fff;--ok:#1a8a5a;--ok-soft:#e7f6ee;--warn:#b8860b;--warn-soft:#fdf5e3}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--bg);line-height:1.7}
+  .wrap{max-width:1080px;margin:0 auto;padding:32px 24px 64px}
+  header{background:linear-gradient(135deg,#1f2933,#2d3b48);color:#fff;border-radius:14px;padding:30px 32px;margin-bottom:26px}
+  header h1{margin:0 0 8px;font-size:26px}
+  header .sub{color:#b9c4ce;font-size:14px}
+  header .meta{margin-top:18px;display:flex;flex-wrap:wrap;gap:10px}
+  header .meta span{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);padding:5px 12px;border-radius:20px;font-size:12.5px}
+  h2{font-size:19px;margin:34px 0 14px;padding-left:11px;border-left:4px solid var(--brand)}
+  h3{font-size:15px;margin:22px 0 10px;color:#374151}
+  p{margin:10px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin-bottom:16px}
+  .tldr{background:var(--ok-soft);border:1px solid #b8e2cc;border-left:5px solid var(--ok);border-radius:10px;padding:18px 22px;font-size:15px}
+  .tldr b{color:var(--ok)}
+  table{width:100%;border-collapse:collapse;margin:12px 0;font-size:13.5px}
+  th,td{border:1px solid var(--line);padding:9px 12px;text-align:left;vertical-align:top}
+  th{background:#f1f3f5;font-weight:600}
+  tr:nth-child(even) td{background:#fafbfc}
+  code{background:#eef1f4;border-radius:4px;padding:1px 6px;font-family:Consolas,Monaco,monospace;font-size:12.5px;color:#b03a2e}
+  .tag{display:inline-block;border-radius:5px;padding:1px 9px;font-size:12px;font-weight:600}
+  .p0{background:#fdece8;color:#c0392b}.ok{background:var(--ok-soft);color:var(--ok)}.warn{background:var(--warn-soft);color:#8a6508}
+  .kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
+  .kpi div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;text-align:center}
+  .kpi b{display:block;font-size:26px;color:var(--brand);line-height:1.2}
+  .kpi span{font-size:12.5px;color:var(--sub)}
+  .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin-top:12px}
+  .shots figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .shots img{width:100%;display:block}
+  .shots figcaption{padding:8px 10px;font-size:12px;color:var(--sub)}
+  .note{background:#fff8f1;border:1px solid #f0d9b5;border-left:4px solid var(--warn);border-radius:8px;padding:14px 18px;font-size:13.5px;margin:12px 0}
+  .en{color:var(--sub);font-size:12.5px}
+  footer{text-align:center;color:#99a2ab;font-size:12px;margin-top:44px}
+  ul{margin:8px 0;padding-left:22px}li{margin:5px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>M10 · 侧边翻译面板交互修复验证报告</h1>
+  <div class="sub">单击即译 · 面板常驻 · 文章不再收缩 —— 用户三次反馈问题的根因修复与独立回归</div>
+  <div class="meta">
+    <span>交付日期 2026-12-13</span>
+    <span>软件团队 software-company · 齐活林/寇豆码/严过关</span>
+    <span>工作流 BugFix 快捷路径</span>
+    <span>路由判定 NoOne（全通过）</span>
+  </div>
+</header>
+
+<div class="tldr">
+  <b>结论先行：</b>用户三次反馈的"单击单词进左栏没实现 / 又收又弹 / 文章收缩"是<b>真实 Bug，且前几轮修错了对象</b>——一直在改"单词释义卡"，真正的问题是句子翻译面板被一个 effect 反复清空、且挂载条件随卡片状态卸载，导致正文列宽跳动。本次拔除根因并经 QA 独立实测：<b>29/29 CDP 全过，正文宽度 14 点采样恒定 798px（max−min=0），318 单测全过</b>。用户三大诉求全部证实。
+</div>
+
+<h2>一、用户反馈与定性</h2>
+<div class="card">
+  <p>用户以 <code>npm.cmd run app</code> 启动验证并附截图红字，明确质问"是我的描述有问题，还是执行不到位"。主理人先自查源码后定性：<b>是执行不到位，不是描述问题</b>。关键澄清：该启动脚本为 <code>npm run build &amp;&amp; electron .</code>，每次都会重新构建，用户运行的必是最新源码，"旧版本/exe 陈旧"的解释对其验证路径不成立。</p>
+  <table>
+    <tr><th style="width:5%">#</th><th style="width:40%">用户红字原文</th><th>定性</th></tr>
+    <tr><td>1</td><td>"还是需要双击，然后先弹出浮框，点击'译'后，才能展示侧边窗口"</td><td><span class="tag p0">真实缺陷</span> 触发路径错位：单击出词卡、划句弹浮框，都未直接进句子面板</td></tr>
+    <tr><td>2</td><td>"单击单词…侧边窗口没打开就自动打开…点其他地方不会自动关闭…除非快捷键…点其他单词内容自动刷新"</td><td><span class="tag p0">真实缺陷</span> 存在收弹 effect + 点空白清空 + 无单击直译链路</td></tr>
+    <tr><td>3</td><td>"这个窗口又收又弹，导致文章老是在收缩，用户体验感很差"</td><td><span class="tag p0">真实缺陷</span> aside 随卡片状态卸载 + margin 过渡引发布局重排</td></tr>
+  </table>
+</div>
+
+<h2>二、根因（三层，均已实锤）</h2>
+<div class="card">
+  <table>
+    <tr><th style="width:6%">层</th><th style="width:32%">根因</th><th>源码位置（修复前）</th><th>后果</th></tr>
+    <tr><td>①</td><td>单击新词时强制清空句子卡</td><td><code>App.tsx:950-956</code> effect 中 <code>setSentenceCard(null)</code></td><td>面板内容被清空重建 → "又收又弹"</td></tr>
+    <tr><td>②</td><td>侧栏挂载条件依赖卡片状态</td><td><code>App.tsx:1996</code> <code>(sentenceCard || (side &amp;&amp; wordLookup))</code>；<code>styles.css:391</code> margin-left 过渡</td><td>卡片一变 null，整个 aside 卸载、列宽变化 → PDF 重排 → "文章收缩"</td></tr>
+    <tr><td>③</td><td>两条交互路径都未进 SentenceCard</td><td>单击走 <code>useWordLookup</code>→WordCard；划句走 <code>useTextSelection</code>→浮框→必须点"译"</td><td>"单击没用 / 还是要双击点译"</td></tr>
+  </table>
+  <p class="en">Root causes: (1) a stale effect nulled the sentence card on every new click; (2) the aside's mount condition depended on card state, so toggling reflowed the stage width; (3) neither click nor drag fed the SentenceCard directly.</p>
+</div>
+
+<h2>三、修复方案与改动</h2>
+<div class="card">
+  <h3>用户已拍板的两条产品决策</h3>
+  <ul>
+    <li><b>决策①</b>：单击/选中单词 → 左栏显示<b>整句翻译面板 SentenceCard</b>（AI 翻译 + 句子结构 + 逐词释义），非单词释义卡。</li>
+    <li><b>决策②</b>：划选整句/段落 → <b>也直接进左栏自动翻译，不弹浮动工具条</b>（用户明确接受划句不再顺带高亮/下划线）。</li>
+  </ul>
+  <h3>代码改动（folio/ 内）</h3>
+  <table>
+    <tr><th style="width:22%">文件</th><th>改动</th></tr>
+    <tr><td><code>App.tsx</code></td><td>删除收弹 effect；新增两个自动翻译 effect（单击用 wordLookup / 划句用 selection，共用 <code>translateSelection</code>，签名去重、原地刷新）；aside 改为 side 模式恒挂载 + 空态占位；<code>data-translation</code> 恒定 → 列宽锁定；浮框/浮动词卡仅在 float 模式渲染；N 快捷键按 dock 分流；补记 note</td></tr>
+    <tr><td><code>useWordLookup.ts</code></td><td>接口新增精确 <code>range</code>/<code>page</code>，单击词保存句库时可精确下划线该词</td></tr>
+    <tr><td><code>reading-tools.css</code></td><td>新增 <code>.translation-empty</code> 空态样式（与有内容时等高，避免占位跳动）</td></tr>
+    <tr><td><code>i18n.ts</code></td><td>新增两条空态文案中文映射</td></tr>
+  </table>
+  <p>关闭句子卡的调用点经全局收敛，全文件<b>恰好 3 处</b>：<code>App.tsx:1694</code> Ctrl+X、<code>:1759</code> Escape、<code>:2075</code> 面板 ×，符合"只有快捷键/×才关"的要求。</p>
+</div>
+
+<h2>四、独立验证结果（QA 严过关，非工程师自测）</h2>
+<div class="kpi">
+  <div><b>29/29</b><span>真实窗口 CDP 断言</span></div>
+  <div><b>798px</b><span>正文宽度恒定值</span></div>
+  <div><b>0</b><span>宽度波动 max−min</span></div>
+  <div><b>318/318</b><span>单元测试通过</span></div>
+  <div><b>0</b><span>pageerror</span></div>
+</div>
+<div class="card">
+  <h3>用户三大诉求 → 实测证据</h3>
+  <table>
+    <tr><th style="width:8%">诉求</th><th style="width:46%">实测证据</th><th>判定</th></tr>
+    <tr><td>①单击进左栏</td><td>单击单词 → 左栏出现标题 "Sentence translation" 的 SentenceCard、source=所点词、AI 翻译自动启动、<b>无浮动工具条</b>；划选一段 → 左栏更新为长句卡、无浮框</td><td><span class="tag ok">PASS</span></td></tr>
+    <tr><td>②稳定不关闭</td><td>点 PDF 空白 / 滚动 / 翻页（4 页）→ 面板仍在、DOM 探针 <code>data-yan-probe</code> 未丢；Ctrl+X / Escape / × 三种方式清空内容但面板外壳保持挂载</td><td><span class="tag ok">PASS</span></td></tr>
+    <tr><td>③文章不收缩</td><td>空态→出卡→点空白→滚动→翻页→切词→Ctrl+X 全程 14 个采样点，stage 宽度<b>恒为 798px，max−min=0</b>；截图 01/02/03 中 "Getting around" 标题水平位置一致（x≈538），无跳动无重排</td><td><span class="tag ok">PASS</span></td></tr>
+  </table>
+  <h3>补充验证</h3>
+  <ul>
+    <li>点下一个词：<b>原地刷新</b>——source 由 "Outline"→"Ctrl"，未重挂载（探针保留）、宽度不变、无浮框。</td></li>
+    <li>存句库：点击后按钮由 "Save to sentences and underline" → "Saved · Underlined"，真实持久化，非仅 UI 变化。</li>
+    <li>float 模式 8/8：浮动词卡、浮动选区工具条旧行为完好；边界"×关闭后再点同词"可重新打开（无签名死锁）。</li>
+    <li>构建：tsc 干净；vite build 新 hash <code>App-BIIiYDMy.js</code>，重建 hash 一致 → 源码改动已在 dist、与源码同步。</li>
+  </ul>
+</div>
+
+<h2>五、视觉证据（QA 真实窗口截图）</h2>
+<div class="shots">
+  <figure><img src="qa-m10/01-initial-empty.png" alt="空态"><figcaption>01 初始空态：面板常驻占位</figcaption></figcaption></figure>
+  <figure><img src="qa-m10/02-after-single-click.png" alt="单击后"><figcaption>02 单击 "Outline" → 左栏句卡、无浮框</figcaption></figure>
+  <figure><img src="qa-m10/03-after-next-word.png" alt="切词后"><figcaption>03 点下一个词 "Ctrl" → 原地刷新、布局不变</td></figcaption></figure>
+  <figure><img src="qa-m10/04-after-drag-select.png" alt="划句后"><figcaption>04 划选一段 → 长句卡进左栏</figcaption></figure>
+  <figure><img src="qa-m10/05-after-ctrlx.png" alt="关闭后"><figcaption>05 Ctrl+X → 内容清空、外壳仍在</figcaption></figure>
+  <div class="shots" style="grid-column:1/-1">
+  <figure><img src="qa-m10/08-saved-sentence.png" alt="保存句库"><figcaption>08 保存句子并下划线 → 按钮变 "Saved · Underlined"</figcaption></figure>
+  </figure>
+</div>
+
+<h2>六、已知边界与提醒</h2>
+<div class="note">
+  <b>① 打包版本（P0，交付渠道问题，非源码质量）：</b><code>dist-package</code> 里的 exe 仍是 M5 版本，不含本次及 M6–M10 修复。若你运行的是安装包 exe 而非源码，需用 <code>npm run dist:win</code> 重新打包才能拿到本次修复。你用 <code>npm run app</code> 则已是最新源码。<br>
+  <b>② AI 译文需连接供应商：</b>截图中 AI translation 显示 "Connect an AI provider in Settings…" 是测试环境未配密钥；你本机连接 DeepSeek 等后即出真实译文。<br>
+  <b>③ 划句入口变化（用户决策②）：</b>side 模式下划句不再弹浮框，浮框内的色板/Underline/Note 入口随之消失；能力保留：H 高亮、N "高亮+弹 NoteBox"、独立 Highlight/Underline 工具、点击已有高亮的 HighlightMenu（含 Note/改色/删除）均不受影响。float 模式完全不变（8/8 回归通过）。
+</div>
+
+<h2>七、交付物清单</h2>
+<div class="card">
+  <table>
+    <tr><th>类别</th><th>路径</th></tr>
+    <tr><td>本报告</td><td><code>M10-侧边翻译面板交互修复验证报告.html</code></td></tr>
+    <tr><td>源码改动</td><td><code>folio/src/App.tsx</code>、<code>useWordLookup.ts</code>、<code>reading-tools.css</code>、<code>i18n.ts</code></td></tr>
+    <tr><td>QA 脚本</td><td><code>qa-m10/verify-yan-side.mjs</code>、<code>verify-yan-float.mjs</code>、<code>verify-yan-save.mjs</code></td></tr>
+    <tr><td>截图证据</td><td><code>qa-m10/01</code>～<code>08</code>.png（8 张真实窗口截图）</td></tr>
+    <tr><td>数据汇总</td><td><code>qa-m10/result.json</code></td></tr>
+  </table>
+  <p class="en">Delivery: source fixed in folio/, 8 screenshots + 3 independent CDP scripts + result.json under qa-m10/.</p>
+</div>
+
+<footer>英文 PDF 精读辅助工具 · M10 侧边翻译面板交互修复验证报告 · 2026-12-13 · software-company 专家团</footer>
+</div>
+</body>
+</html>

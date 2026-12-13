@@ -1,0 +1,172 @@
+{
+  "generatedAt": "2026-12-13T05:11:06.647Z",
+  "results": [
+    {
+      "name": "P0 visible word spans",
+      "ok": true,
+      "detail": {
+        "count": 16,
+        "words": [
+          "Outline",
+          "Ctrl",
+          "Ctrl",
+          "and",
+          "Ctrl",
+          "Ctrl",
+          "Fit",
+          "width",
+          "or",
+          "R",
+          "Ctrl",
+          "O",
+          "press",
+          "Ctrl",
+          "Shift",
+          "O"
+        ]
+      }
+    },
+    {
+      "name": "S0 side panel mounted by default",
+      "ok": true,
+      "detail": {
+        "dock": "side(default)",
+        "panel": true,
+        "panelAttr": true,
+        "sideCard": false,
+        "floatingCard": false,
+        "source": null,
+        "popovers": 0,
+        "stageWidth": 798
+      }
+    },
+    {
+      "name": "S1 side click opens translation card",
+      "ok": true,
+      "detail": {
+        "dock": "side(default)",
+        "panel": true,
+        "panelAttr": true,
+        "sideCard": true,
+        "floatingCard": false,
+        "source": "Outline",
+        "popovers": 0,
+        "stageWidth": 798
+      }
+    },
+    {
+      "name": "S2 × collapses the whole translation panel",
+      "ok": true,
+      "detail": {
+        "dock": "side(default)",
+        "panel": false,
+        "panelAttr": false,
+        "sideCard": false,
+        "floatingCard": false,
+        "source": null,
+        "popovers": 0,
+        "stageWidth": 1098
+      }
+    },
+    {
+      "name": "S3 stage reclaims the panel column",
+      "ok": true,
+      "detail": {
+        "widthWithPanel": 798,
+        "afterClose": 1098
+      }
+    },
+    {
+      "name": "S4 next click reopens side panel",
+      "ok": true,
+      "detail": {
+        "dock": "side(default)",
+        "panel": true,
+        "panelAttr": true,
+        "sideCard": true,
+        "floatingCard": false,
+        "source": "Ctrl",
+        "popovers": 0,
+        "stageWidth": 798
+      }
+    },
+    {
+      "name": "S5 Ctrl+X collapses the whole translation panel",
+      "ok": true,
+      "detail": {
+        "dock": "side(default)",
+        "panel": false,
+        "panelAttr": false,
+        "sideCard": false,
+        "floatingCard": false,
+        "source": null,
+        "popovers": 0,
+        "stageWidth": 1098
+      }
+    },
+    {
+      "name": "F0 float mode unmounts side panel",
+      "ok": true,
+      "detail": {
+        "dock": "float",
+        "panel": false,
+        "panelAttr": false,
+        "sideCard": false,
+        "floatingCard": false,
+        "source": null,
+        "popovers": 0,
+        "stageWidth": 1098
+      }
+    },
+    {
+      "name": "F1 long drag shows floating toolbar",
+      "ok": true,
+      "detail": {
+        "dock": "float",
+        "panel": false,
+        "panelAttr": false,
+        "sideCard": false,
+        "floatingCard": false,
+        "source": null,
+        "popovers": 1,
+        "stageWidth": 1098
+      }
+    },
+    {
+      "name": "F2 translate renders floating sentence card with long source",
+      "ok": true,
+      "detail": {
+        "dock": "float",
+        "panel": false,
+        "panelAttr": false,
+        "sideCard": false,
+        "floatingCard": true,
+        "source": "rl + + and Ctrl + − , or hold Ctrl and use the mouse wheel. Choose Fit width or Fit page from the zoom menu. Press 2 for a two-page spread and R to rotate. Opening documents Drag a PDF file anywhere into the window, press Ctrl + O",
+        "popovers": 0,
+        "stageWidth": 1098
+      }
+    },
+    {
+      "name": "F3 × closes floating sentence card",
+      "ok": true,
+      "detail": {
+        "dock": "float",
+        "panel": false,
+        "panelAttr": false,
+        "sideCard": false,
+        "floatingCard": false,
+        "source": null,
+        "popovers": 0,
+        "stageWidth": 1098
+      }
+    },
+    {
+      "name": "No renderer page errors",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "errors": [],
+  "passed": 12,
+  "total": 12
+}

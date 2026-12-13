@@ -42,6 +42,9 @@ export function useT(): (source: string) => string {
 
 // ── English → 简体中文 ──────────────────────────────────────────────────
 const DICT: Record<string, string> = {
+  // M10: stable side-dock translation panel
+  "Click a word or select a passage to translate it here.": "单击单词或划选段落，翻译结果显示在这里。",
+  "This panel stays open while you read.": "阅读过程中该面板会保持打开。",
   // Sidebar / outline
   Pages: "页面",
   Outline: "大纲",

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>英文 PDF 精读辅助工具 — 功能需求开发手册 V2.6（自动更新版）</title>
+<title>英文 PDF 精读辅助工具 — 功能需求开发手册 V2.7（写作模块版）</title>
 <style>
   :root{
     --bg:#f7f8fa; --paper:#ffffff; --ink:#1f2329; --sub:#646a73; --line:#e5e6eb;
@@ -69,6 +69,7 @@
   .wire .col{border:1px solid var(--line);border-radius:8px;padding:10px;background:var(--bg);font-size:12.5px;min-height:120px;}
   .wire .col b{color:var(--brand);display:block;margin-bottom:6px;}
   .badge-new{background:var(--brand-soft);color:var(--brand);border-radius:5px;padding:1px 8px;font-size:11px;font-weight:600;margin-left:6px;}
+  .muted{color:var(--sub);font-size:13.5px;}
   .qlink{color:var(--brand);text-decoration:none;border-bottom:1px dashed var(--brand);cursor:pointer;}
   .qlink:hover{color:var(--brand);background:var(--brand-soft);}
   .qref{color:var(--sub);font-size:12.5px;white-space:nowrap;}
@@ -80,17 +81,18 @@
 
 <header class="hero">
   <h1>英文 PDF 精读辅助工具</h1>
-  <div class="sub">功能需求开发手册（Functional Requirements &amp; Development Spec）· V2.6（自动更新版）</div>
+  <div class="sub">功能需求开发手册（Functional Requirements &amp; Development Spec）· V2.7（写作模块版）</div>
   <div class="meta">
-    <div><span>文档版本</span><b>V2.6（自动更新版）</b></div>
-    <div><span>编制日期</span><b>2026-12-11</b></div>
+    <div><span>文档版本</span><b>V2.7（写作模块版）</b></div>
+    <div><span>编制日期</span><b>2026-12-13</b></div>
     <div><span>目标平台</span><b>桌面客户端 · fork Folio（MIT）· 服务器可选</b></div>
-    <div><span>文档状态</span><b>基座已定稿 · 自动更新已核实内置 · 待个人电脑开发</b></div>
+    <div><span>文档状态</span><b>基座已定稿 · 自动更新已核实 · 写作模块需求已定义（待开发）</b></div>
   </div>
   <div class="note" style="margin-top:18px;margin-bottom:0;">
     <b>历次路线回顾：</b>V2.1 fork Koodo（AGPL）→ V2.2 算法论证（FSRS-6）→ V2.3 多用户云端 → V2.4 识别 AGPL 冲突改选 MIT 基座 → V2.5 定稿 Folio + 逐 FR 差异清单。<br>
     <b>V2.5 定稿：</b>确认 <strong>MIT 协议 + Folio</strong>；逐条重评 40 条 FR（现成 16 / 微调 8 / 自研 16）；纠正"Folio 不做 OCR"过时信息——官方已内置 Automatic OCR。核心自研 = 点词/划句翻译、生词本 + FSRS、句库回溯、ECDICT 离线词典、Anki 导出。<br>
-    <b>V2.6 新增（本次）：</b>用户要求"像 WorkBuddy 那样的版本自动升级"。核实 <strong>Folio 的 <code>electron/main.cjs</code> 已内置完整的 <code>electron-updater</code> 自动更新</strong>（启动 + 每 4 小时检查、后台下载、sha512 校验、退出安装、用户开关、更新日志、跨平台降级策略），更新源为 GitHub Releases。新增<strong>第 26 章「版本自动更新架构」</strong>与 <strong>FR-41</strong>：客户端侧零开发，只需配置自有 Releases 发布通道；另给出从 GitHub 可获取的现成更新服务器方案对比。
+    <b>V2.6 新增：</b>用户要求"像 WorkBuddy 那样的版本自动升级"。核实 <strong>Folio 的 <code>electron/main.cjs</code> 已内置完整的 <code>electron-updater</code> 自动更新</strong>（启动 + 每 4 小时检查、后台下载、sha512 校验、退出安装、用户开关、更新日志、跨平台降级策略），更新源为 GitHub Releases。新增<strong>第 26 章「版本自动更新架构」</strong>与 <strong>FR-41</strong>：客户端侧零开发，只需配置自有 Releases 发布通道；另给出从 GitHub 可获取的现成更新服务器方案对比。<br>
+    <b>V2.7 新增（本次）：</b>用户提出"想写英语文章/作文/小说，可插入图片，自动识别结构或用词不当并提示，短文章一键全文翻译"。经需求澄清确认：写作是<strong>与 PDF 阅读相对独立的模块</strong>，检查机制为 <strong>AI 手动触发</strong>、默认<strong>英译中</strong>、优先级 <strong>P1（S6 之后）</strong>。新增<strong>第 27 章「英文写作模块」</strong>与 <strong>FR-42 ~ FR-48</strong>。<b>本章仅定义需求，尚未开发</b>——按用户要求先写清需求并入册。
   </div>
 </header>
 
@@ -126,6 +128,7 @@
     <li><a href="#s24">24 产品化与云端架构（V2.3 新增）</a></li>
     <li><a href="#s25">25 三阶段产品化与闭源基座重选（V2.4 新增 · 已选定 Folio）</a></li>
     <li><a href="#s26">26 版本自动更新架构（V2.6 新增）</a></li>
+    <li><a href="#s27">27 英文写作模块（V2.7 新增 · 待开发）</a></li>
   </ol>
 </nav>
 
@@ -180,7 +183,7 @@
 
 <section id="s4">
   <h2>4 功能需求总览</h2>
-  <p>共 7 大模块、34 条功能需求（G 模块因 Q2/Q3 决策新增）。优先级定义：<span class="tag p0">P0 必做</span> 首版核心；<span class="tag p1">P1 重要</span> 第二版；<span class="tag p2">P2 增强</span> 可后续迭代。</p>
+  <p>共 8 大模块、48 条功能需求（G 模块因 Q2/Q3 决策新增；H 写作模块 V2.7 新增，待开发）。优先级定义：<span class="tag p0">P0 必做</span> 首版核心；<span class="tag p1">P1 重要</span> 第二版；<span class="tag p2">P2 增强</span> 可后续迭代。</p>
   <table>
     <tr><th>模块</th><th>需求编号范围</th><th>说明</th><th>主要优先级</th></tr>
     <tr><td>A 文档导入与管理</td><td>FR-01 ~ FR-04</td><td>导入、解析、书架、进度记忆</td><td><span class="tag p0">P0</span></td></tr>
@@ -190,6 +193,7 @@
     <tr><td>E 定位与导航</td><td>FR-23 ~ FR-27</td><td>目录、页码、检索、缩略图、历史定位</td><td><span class="tag p1">P1</span></td></tr>
     <tr><td>F 体验与数据</td><td>FR-28 ~ FR-32</td><td>主题、版面、快捷键、持久化</td><td><span class="tag p1">P1/P2</span></td></tr>
     <tr><td>G OCR 与离线（新增）</td><td>FR-33 ~ FR-34</td><td>扫描件 OCR、离线词典翻译</td><td><span class="tag p0">P0/P1</span></td></tr>
+    <tr><td>H 英文写作（V2.7 新增 · 待开发）</td><td>FR-42 ~ FR-48</td><td>独立写作区、图片插入、AI 检查提示、一键全文翻译、文稿管理</td><td><span class="tag p1">P1</span></td></tr>
   </table>
 </section>
 
@@ -1339,7 +1343,109 @@ screenY = (pageHeight - pdfY - pdfH) * scale + offsetY   <span class="c">// Y �
   </div>
 </section>
 
-<footer>英文 PDF 精读辅助工具 · 功能需求开发手册 V2.6（自动更新版） · 编制于 2026-12-11 · 需求定义(1-12) + 开发设计(13-21) + Folio 改造(22,定稿) + 算法论证(23) + 产品化云端(24) + 三阶段闭源基座(25) + 版本自动更新(26) · 待个人电脑开发</footer>
+<section id="s27">
+  <h2>27 英文写作模块（V2.7 新增 · 待开发） <span class="badge-new">V2.7 新增</span></h2>
+
+  <div class="note">
+    <b>状态说明：</b>本章应你的要求，<strong>先把功能需求描述清楚并入册，暂不直接开发</strong>。所有关键取舍已按你确认执行：写作与 PDF 阅读<strong>相对独立</strong>；AI 检查为<strong>手动触发</strong>；一键翻译默认<strong>英译中</strong>；优先级 <strong><span class="tag p1">P1</span>（S6 之后）</strong>。开发启动前请以本章为准评审。
+  </div>
+
+  <h3>27.1 一句话定位与产品边界</h3>
+  <div class="card"><div class="t">定位</div>
+    <p>在精读工具内提供一个<strong>独立写作区</strong>（Draft Studio），让用户写英文文章、作文或小说，能插入图片辅助说明，并可按需让 AI 检查结构/用词问题、对短文章一键全文翻译。</p>
+  </div>
+  <div class="grid2">
+    <div class="box"><b>✅ 范围内（做）</b>
+      <ul>
+        <li>多文稿的写作、保存、切换（本地优先）</li>
+        <li>纯文本 + 图片混排（文章作文/小说）</li>
+        <li>手动触发的 AI 写作检查（结构 + 用词 + 语法）</li>
+        <li>短文章/片段的一键全文翻译（英 → 中）</li>
+        <li>检查结果以"提示"呈现，不强制改写</li>
+      </ul>
+    </div>
+    <div class="box"><b>❌ 范围外（不做 / 暂缓）</b>
+      <ul>
+        <li>不依赖 PDF：无 PDF 打开也能独立写作</li>
+        <li>不做实时边写边查（P2 候选，token 成本高）</li>
+        <li>不做本地规则语法检查（P2 候选，结构判断弱）</li>
+        <li>不做云同步/多人协作（属阶段③，见第 24 章）</li>
+        <li>不自动改写正文；长篇（超 token 上限）分批或提示</li>
+      </ul>
+    </div>
+  </div>
+  <p class="muted">与阅读模块的关系：共享同一 AI 供应商配置（设置 → Ask AI，DeepSeek/通义/Kimi/GLM 等 OpenAI 兼容端点）与同一本地存储层，但<strong>UI 入口、文档类型、数据彼此独立</strong>——写作文稿不进入书架，PDF 标注不进入写作区。</p>
+
+  <h3>27.2 功能需求清单（FR-42 ~ FR-48）</h3>
+  <table>
+    <tr><th>编号</th><th>需求</th><th>优先级</th><th>验收要点</th></tr>
+    <tr><td><span class="fr">FR-42</span></td><td>独立写作入口与文稿管理：新建/重命名/删除/切换文稿，列表显示更新时间</td><td><span class="tag p1">P1</span></td><td>无 PDF 打开时可独立进入写作区；至少 3 篇文稿可正常 CRUD</td></tr>
+    <tr><td><span class="fr">FR-43</span></td><td>英文正文编辑器：支持标题 + 正文，文章/作文/小说自由体裁；自动保存草稿</td><td><span class="tag p1">P1</span></td><td>输入后关闭重开内容不丢失；长文输入流畅</td></tr>
+    <tr><td><span class="fr">FR-44</span></td><td>插入图片：从本地选择图片插入正文，可缩放/删除；随文稿本地持久化</td><td><span class="tag p1">P1</span></td><td>插入图片后保存重开仍在；导出时图片可用</td></tr>
+    <tr><td><span class="fr">FR-45</span></td><td>AI 写作检查（手动触发）：用户点"检查"后，识别结构问题与用词/语法不当的句子并给出提示</td><td><span class="tag p1">P1</span></td><td>点击后才发请求；问题句高亮 + 中文提示；无 key 时给明确引导</td></tr>
+    <tr><td><span class="fr">FR-46</span></td><td>检查结果呈现：按句列出"原句 / 问题类型 / 修改建议"，不自动改写正文</td><td><span class="tag p1">P1</span></td><td>问题类型含结构、用词、语法三类；用户可逐条忽略</td></tr>
+    <tr><td><span class="fr">FR-47</span></td><td>一键全文翻译：对短文章/当前片段一键译成中文，可对照显示</td><td><span class="tag p1">P1</span></td><td>一键返回完整中文译文；超上限时提示分批</td></tr>
+    <tr><td><span class="fr">FR-48</span></td><td>文稿导出：TXT/MD 导出（含图片引用）；可选导出检查结果</td><td><span class="tag p2">P2</span></td><td>导出文件内容与编辑器一致，中文文件名正常</td></tr>
+  </table>
+
+  <h4>FR-45 检查提示的问题分类（中英对照）</h4>
+  <table>
+    <tr><th>类型</th><th>英文</th><th>示例提示</th></tr>
+    <tr><td>结构问题</td><td>Structure / Run-on / Fragment</td><td>句子过长或缺少主句，建议拆分</td></tr>
+    <tr><td>用词不当</td><td>Word choice / Collocation</td><td>"make a research" 建议改为 "do/conduct research"</td></tr>
+    <tr><td>语法问题</td><td>Grammar / Agreement / Tense</td><td>主谓不一致、时态混用</td></tr>
+  </table>
+  <div class="accept"><b>验收总原则：</b>所有 AI 能力（检查/翻译）均为<strong>手动触发</strong>，绝不随输入实时调用；未配置 AI 供应商时以中文提示引导去「设置 → Ask AI」，不报错崩溃。</div>
+
+  <h3>27.3 数据模型增量（独立存储）</h3>
+  <pre><code>drafts (id, title, body, createdAt, updatedAt)
+draft_images (id, draftId, dataUrl | blobRef, caption, width, height)
+draft_checks (id, draftId, sentence, type, suggestion, createdAt)   -- FR-45/46 结果缓存
+-- 与 documents / vocabulary / sentences 完全隔离；沿用第 14 章本地持久化与备份机制</code></pre>
+  <p class="muted">图片体积建议走 blob 引用而非内联 base64，避免本地库膨胀；备份/导出时一并纳入（对齐 FR-31/FR-21）。</p>
+
+  <h3>27.4 关键机制与成本说明</h3>
+  <div class="grid2">
+    <div class="box"><b>为什么选"手动触发检查"</b>
+      <p>按量付费供应商下，实时检查会随每次输入产生 token 成本且打断写作；手动触发把成本与节奏交给用户，也便于"写完再统一看问题"。实时模式列为 P2 候选。</p>
+    </div>
+    <div class="box"><b>一键翻译的边界</b>
+      <p>默认英译中。短文章/片段一次返回；长文受 AI 上下文上限约束（对齐 Ask AI 约 40 万字符上限），超限给出"分批选择"提示，不静默截断。</p>
+    </div>
+  </div>
+  <p class="muted">复用现有 AI 链路：<code>folio:ai-translate</code>（译文）与新增的 <code>folio:ai-check-writing</code>（检查，返回结构化问题列表）；供应商/model 读取同一 Ask AI 配置。隐私：文稿需经用户主动点击才发送给第三方模型，界面需明示这一点。</p>
+
+  <h3>27.5 里程碑与验收矩阵</h3>
+  <div class="mile">
+    <div class="mh">P1 · S6 之后（写作模块独立里程碑，建议记为 S7）</div>
+    <p>阅读主流程（M1~M8）与打包分发稳定后再启动。建议拆分：① FR-42/43 写作区与文稿 CRUD → ② FR-44 图片 → ③ FR-45/46 AI 检查 → ④ FR-47/48 翻译与导出。每步沿用"结论先行 + 可跑证据（HTML 原型 / CDP 实测）"的验收习惯。</p>
+  </div>
+  <table>
+    <tr><th>用例</th><th>步骤</th><th>预期</th></tr>
+    <tr><td>T-W1 独立入口</td><td>关闭所有 PDF → 打开写作区</td><td>可独立写作，不提示需要 PDF</td></tr>
+    <tr><td>T-W2 草稿持久化</td><td>写一段 → 关闭 → 重开</td><td>正文与图片完整恢复</td></tr>
+    <tr><td>T-W3 手动检查</td><td>输入含错句 → 不点检查 → 点检查</td><td>仅点击后出提示；问题句对齐正确、中文可读</td></tr>
+    <tr><td>T-W4 一键翻译</td><td>写短文章 → 点全文翻译</td><td>返回完整中文译文，可对照</td></tr>
+    <tr><td>T-W5 无 key 降级</td><td>未配置 AI → 点检查/翻译</td><td>中文引导提示，无崩溃</td></tr>
+    <tr><td>T-W6 导出</td><td>含图文稿导出 MD</td><td>文本一致、图片引用可用</td></tr>
+  </table>
+
+  <h3>27.6 需求确认记录</h3>
+  <table>
+    <tr><th>决策点</th><th>用户确认</th><th>影响</th></tr>
+    <tr><td>与 PDF 阅读的关系</td><td>相对独立</td><td>独立入口/文档类型/存储，仅共享 AI 配置</td></tr>
+    <tr><td>写作对象</td><td>英语文章 / 作文 / 小说</td><td>编辑器支持自由体裁，不强制模板</td></tr>
+    <tr><td>检查机制</td><td>AI 检查 · 手动触发</td><td>不做实时检查；成本与节奏可控</td></tr>
+    <tr><td>一键翻译语言</td><td>英译中（默认）</td><td>译文对照显示；长文分批提示</td></tr>
+    <tr><td>优先级</td><td>P1 · S6 之后</td><td>记为 S7 独立里程碑，不插入阅读主线</td></tr>
+    <tr><td>本阶段动作</td><td>只写需求、不改程序</td><td>本章入册即可，源码零改动</td></tr>
+  </table>
+  <div class="note">
+    <b>待你进一步拍板的可选细节（不阻断入册）：</b>①图片是否允许外链 URL；②检查提示是否要"一键应用建议"到正文（当前定义仅提示不改写）；③是否需要作文评分/字数统计（可列 P2）。这些留到开发评审时定，不影响本章成立。
+  </div>
+</section>
+
+<footer>英文 PDF 精读辅助工具 · 功能需求开发手册 V2.7（写作模块版） · 编制于 2026-12-13 · 需求定义(1-12) + 开发设计(13-21) + Folio 改造(22,定稿) + 算法论证(23) + 产品化云端(24) + 三阶段闭源基座(25) + 版本自动更新(26) + 英文写作模块(27,待开发) · 待个人电脑开发</footer>
 
 </div>
 </body>

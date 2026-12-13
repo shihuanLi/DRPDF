@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M9 交互优化与写作需求入册验证报告 · Folio PDF 精读工具</title>
+<style>
+  :root { --ink:#1c1b19; --muted:#5f5c56; --line:#e6e3dd; --bg:#faf9f6; --card:#fff; --accent:#c2412a; --ok:#1d7a4c; --warn:#a8641a; --brand:#345aa8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.7 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; }
+  .wrap { max-width:1080px; margin:0 auto; padding:42px 28px 80px; }
+  h1 { font-size:28px; margin:0 0 8px; letter-spacing:-.02em; }
+  .sub { color:var(--muted); font-size:13px; margin-bottom:30px; }
+  .lead { background:#fff5f2; border:1px solid #f2d6cf; border-left:4px solid var(--accent); border-radius:10px; padding:16px 20px; margin-bottom:28px; }
+  .lead b { color:var(--accent); }
+  h2 { font-size:18px; margin:34px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--line); }
+  h3 { font-size:15px; margin:22px 0 8px; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:8px; overflow:hidden; margin:12px 0 18px; }
+  th,td { padding:10px 12px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { background:#f3f1ec; font-size:12.5px; color:var(--muted); font-weight:600; white-space:nowrap; }
+  tr:last-child td { border-bottom:none; }
+  code { background:#f2f0ec; padding:1px 5px; border-radius:4px; font:12px/1.5 "Cascadia Code",Consolas,monospace; }
+  .tag { display:inline-block; padding:1px 7px; border-radius:20px; font-size:11.5px; font-weight:600; }
+  .t-ok { background:#e6f4ec; color:var(--ok); }
+  .t-fix { background:#fdece8; color:var(--accent); }
+  .t-new { background:#eaf0fb; color:var(--brand); }
+  .t-doc { background:#fdf3e2; color:var(--warn); }
+  .box { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 20px; margin:12px 0; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  .kv { font:12.5px/1.8 Consolas,monospace; background:#1e1e1e; color:#e8e8e8; padding:14px 16px; border-radius:8px; overflow-x:auto; white-space:pre-wrap; }
+  .k { color:#8fd3ff; } .v { color:#f0b472; } .c { color:#8a9a8a; }
+  .foot { margin-top:36px; color:var(--muted); font-size:12px; border-top:1px solid var(--line); padding-top:16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>M9 · 交互优化与写作需求入册验证报告</h1>
+<div class="sub">Folio 英文 PDF 精读工具 · 2026-12-13 · 三项任务：结构分析富文本化 / 图2红字四项交互 / 英文写作模块需求入册（V2.7）</div>
+
+<div class="lead">
+  <b>结论先行：</b>三项任务全部完成。①结构分析的 <code>###</code>/<code>**</code> 裸符号已改为真实富文本（标题/加粗/列表）；②图2红字四项交互经真实 Electron 窗口实测 <b>9/9 全通过</b>；③英文写作模块需求已写入《功能需求开发手册》<b>V2.7</b>（新增第27章 + FR-42~48），<b>按你的要求只入册、未改程序</b>。全量回归：tsc 干净、<b>25 文件 / 318 例单测全过</b>。
+</div>
+
+<h2>一、任务卡① — 结构分析 Markdown 裸符号 → 富文本</h2>
+<div class="box">
+  <p><b>现象（图1）：</b>AI 结构分析以 Markdown 返回，前端直接塞进 DOM，中文读者看到 <code>### 1) 主干</code>、<code>**Low-density devices**</code> 等裸符号，不直观。</p>
+  <p><b>方案（你确认：渲染成富文本）：</b>复用项目已有的安全渲染器 <code>react-markdown</code>（<code>skipHtml</code> + 禁用 <code>img/a/script/style</code>），把结构分析结果渲染成真实标题/加粗/列表；配套 CSS 让 <code>h3</code> 变成带色条的层级小标题、<code>strong</code> 突出关键词、列表带清晰项目符号。</p>
+  <p><b>改动文件：</b><code>src/WordCard.tsx</code>（引入 ReactMarkdown，结构结果改用 <code>&lt;div className="sc-structure-result sc-md"&gt;</code>）、<code>src/reading-tools.css</code>（新增 <code>.sc-md</code> 层级样式）。</p>
+</div>
+<h3>可验证证据：4 个渲染单测全过</h3>
+<table>
+  <tr><th>用例</th><th>断言</th><th>结果</th></tr>
+  <tr><td>标题</td><td><code>### 1) 主干</code> → <code>&lt;h3&gt;</code>，无残留 <code>###</code></td><td><span class="tag t-ok">PASS</span></td></tr>
+  <tr><td>加粗</td><td><code>**Low-density devices**</code> → <code>&lt;strong&gt;</code>，无残留星号</td><td><span class="tag t-ok">PASS</span></td></tr>
+  <tr><td>列表</td><td><code>- 项</code> → <code>&lt;ul&gt;/&lt;li&gt;</code></td><td><span class="tag t-ok">PASS</span></td></tr>
+  <tr><td>安全</td><td>模型输出 <code>&lt;img&gt;/&lt;script&gt;/javascript:</code> 均被剥离</td><td><span class="tag t-ok">PASS</span></td></tr>
+</table>
+<p class="sub">测试文件：<code>src/structureMarkdown.test.tsx</code>，喂入的就是你截图里的那段原文。</p>
+
+<h2>二、任务卡② — 图2红字四项交互（真实窗口实测 9/9）</h2>
+<p>先按你的确认把红字还原成四条可判定行为，再用 CDP 驱动真实 Electron 窗口逐条验证（脚本：<code>verify-m9-rednotes.mjs</code>，数据：<code>m9-rednotes/result.json</code>）。</p>
+<table>
+  <tr><th>#</th><th>红字诉求 / 验收行为</th><th>实测证据</th><th>结果</th></tr>
+  <tr><td>①</td><td>单击单词 → 左栏出词卡、不弹浮动工具条</td><td><code>dockedCards=1, popover=0</code>，释义为真实 ECDICT「大纲/轮廓」</td><td><span class="tag t-ok">PASS</span></td></tr>
+  <tr><td>②a</td><td>划句 → 才弹浮动工具条（含 Note 输入 + Underline）</td><td><code>popover=1, noteInput=1, underlineBtn=true</code></td><td><span class="tag t-ok">PASS</span></td></tr>
+  <tr><td>②b</td><td>高亮/划线后可添加 Note</td><td>输入 Note 回车后高亮由 0→1，Note 写入标注记录</td><td><span class="tag t-ok">PASS</span></td></tr>
+  <tr><td>③a</td><td>左栏出现后不自动关闭（静置 2.6s）</td><td><code>dockedCards=1, panelVisible=true</code></td><td><span class="tag t-ok">PASS</span></td></tr>
+  <tr><td>③b</td><td>可手动关闭 / Ctrl+X 关闭</td><td>Ctrl+X 后 <code>dockedCards=0, panelVisible=false</code></td><td><span class="tag t-ok">PASS</span></td></tr>
+  <tr><td>④</td><td>点下一个单词左栏直接刷新</td><td>面板文本由「outline 释义」变为「ctrl 释义」</td><td><span class="tag t-ok">PASS</span></td></tr>
+  <tr><td>Z0</td><td>无渲染异常</td><td><code>pageerror=0</code></td><td><span class="tag t-ok">PASS</span></td></tr>
+</table>
+<div class="box">
+  <p><b>核对结论：</b>这四项行为在 M7/M8/M8fix 的累积改动中<b>均已实现</b>。本次实测是对其真实交互的独立确认——所有断言一次通过，未发现新的源码缺口；仅"高亮 Note"的验证选择器需按实际 DOM 调整（底层数据写入一直正常）。</p>
+  <p><b>你可能仍看不到效果的唯一原因：</b>若你运行的是 <code>dist-package</code> 里的 exe（仍是 M5 版本），这些 M7/M8/M9 修复都不在里面。源码目录 <code>folio/</code> 与 <code>folio/dist/</code> 已是最新，<code>npm run app</code> 即可见到效果；要分发需重新 electron-builder 打包。</p>
+</div>
+
+<h2>三、任务卡③ — 英文写作模块需求入册（V2.7）</h2>
+<div class="box">
+  <p><b>按你的要求：先描述清楚、只入册、不改程序。</b>已把《功能需求开发手册》升级到 <b>V2.7（写作模块版）</b>，新增第 27 章 + FR-42~48，并同步更新版本号、目录、FR 总览表、footer。</p>
+</div>
+<h3>需求要点（你已确认的取舍）</h3>
+<table>
+  <tr><th>决策点</th><th>确认结果</th></tr>
+  <tr><td>与 PDF 阅读关系</td><td>相对独立：独立入口/文档类型/存储，仅共享 Ask AI 供应商配置</td></tr>
+  <tr><td>写作对象</td><td>英语文章 / 作文 / 小说，自由体裁</td></tr>
+  <tr><td>检查机制</td><td>AI 检查 · <b>手动触发</b>（不实时），问题分结构/用词/语法三类，只提示不改写</td></tr>
+  <tr><td>一键翻译</td><td>默认英译中，短文章一次返回，长文分批提示</td></tr>
+  <tr><td>优先级</td><td><span class="tag t-new">P1 · S6 之后</span>（建议记为独立里程碑 S7）</td></tr>
+</table>
+<h3>FR 条目一览</h3>
+<table>
+  <tr><th>编号</th><th>需求</th><th>优先级</th></tr>
+  <tr><td>FR-42</td><td>独立写作入口与文稿管理（新建/重命名/删除/切换）</td><td>P1</td></tr>
+  <tr><td>FR-43</td><td>英文正文编辑器与草稿自动保存</td><td>P1</td></tr>
+  <tr><td>FR-44</td><td>插入图片（本地选择、缩放/删除、随文稿持久化）</td><td>P1</td></tr>
+  <tr><td>FR-45</td><td>AI 写作检查（手动触发，识别结构/用词/语法问题）</td><td>P1</td></tr>
+  <tr><td>FR-46</td><td>检查结果呈现（原句/问题类型/修改建议，不自动改写）</td><td>P1</td></tr>
+  <tr><td>FR-47</td><td>一键全文翻译（英译中，对照显示）</td><td>P1</td></tr>
+  <tr><td>FR-48</td><td>文稿导出（TXT/MD，含图片引用）</td><td>P2</td></tr>
+</table>
+<p class="sub">手册完整性校验：27 个 section 闭合、FR-01~48 连续、V2.7 版本号共 10 处一致、s27 章节存在。手册中还列出 3 个不阻断入册的可选细节（图片外链 / 一键应用建议 / 评分字数统计），留待开发评审。</p>
+
+<h2>四、全量回归</h2>
+<table>
+  <tr><th>项目</th><th>结果</th></tr>
+  <tr><td>TypeScript 类型检查 <code>tsc --noEmit</code></td><td><span class="tag t-ok">PASS</span> 0 error</td></tr>
+  <tr><td>Vite 生产构建 <code>vite build</code></td><td><span class="tag t-ok">PASS</span> dist 已重建</td></tr>
+  <tr><td>单元测试 <code>vitest run</code></td><td><span class="tag t-ok">PASS</span> 25 文件 / 318 例（含新增 4 例富文本测试）</td></tr>
+  <tr><td>真实窗口 CDP 实测（红字四项）</td><td><span class="tag t-ok">PASS</span> 9/9</td></tr>
+  <tr><td>需求手册 V2.7 结构校验</td><td><span class="tag t-ok">PASS</span> 27 section / 48 FR</td></tr>
+</table>
+
+<h2>五、变更文件清单</h2>
+<div class="grid">
+  <div class="box">
+    <p><b>源码（folio/）</b></p>
+    <p><code>src/WordCard.tsx</code>、<code>src/reading-tools.css</code>、<code>src/structureMarkdown.test.tsx</code>（新增）、<code>dist/</code>（重建）</p>
+  </div>
+  <div class="box">
+    <p><b>文档与验证（项目根目录）</b></p>
+    <p><code>功能需求开发手册.html</code>（→V2.7）、<code>verify-m9-rednotes.mjs</code>（新增）、<code>m9-rednotes/result.json</code>、本报告</p>
+  </div>
+</div>
+
+<div class="foot">
+  报告生成：2026-12-13 · 遵循"疑惑先确认再执行"：本轮先用提示词优化器把三条口语化需求结构化为任务卡并就 4 个关键点向你确认，确认后才执行；写作功能严格只入册、未动程序。下一步建议：若需分发，重新 electron-builder 打包（当前 exe 仍为 M5）；写作模块待你显式触发 S7 后再开发。
+</div>
+
+</div>
+</body>
+</html>

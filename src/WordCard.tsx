@@ -3,6 +3,8 @@
 // its own anchor and its own dismissal rules.
 
 import { useEffect, useRef, useState } from "react";
+import ReactMarkdown from "react-markdown";
+import remarkBreaks from "remark-breaks";
 import { Icon } from "./icons";
 import { useT } from "./i18n";
 import type { WordCardData, SentenceTranslation } from "./dictionary";
@@ -137,12 +139,30 @@ interface SentenceCardProps {
   structureLoading?: boolean;
   structureError?: string;
   onAnalyze?: () => void;
+  /** M11: when present, render as a floating card over the PDF instead of the docked panel. */
+  anchor?: { x: number; top: number; bottom: number };
+  stageWidth?: number;
+}
+
+const SENTENCE_CARD_WIDTH = 380;
+const SENTENCE_CARD_HEIGHT = 420;
+
+function placeSentence(anchor: { x: number; top: number; bottom: number }, stageWidth: number) {
+  const left = Math.min(Math.max(8, anchor.x - SENTENCE_CARD_WIDTH / 2), Math.max(8, stageWidth - SENTENCE_CARD_WIDTH - 8));
+  const preferredTop = anchor.top - SENTENCE_CARD_HEIGHT - 10 >= 8 ? anchor.top - SENTENCE_CARD_HEIGHT - 10 : anchor.bottom + 10;
+  // Keep the whole card inside the visible stage; long passages often sit low on the page.
+  const stageTop = document.querySelector(".stage")?.getBoundingClientRect().top ?? 0;
+  const viewportBottom = Math.max(SENTENCE_CARD_HEIGHT + 8, window.innerHeight - stageTop - 12);
+  const top = Math.max(8, Math.min(preferredTop, viewportBottom - SENTENCE_CARD_HEIGHT));
+  return { left, top };
 }
 
 /** Translation panel for a dragged sentence selection: AI whole-sentence result + offline word glossary. */
-export function SentenceCard({ source, result, loading, onClose, onSave, aiTranslation, aiLoading, aiError, aiReady, onAiTranslate, structure, structureLoading, structureError, onAnalyze }: SentenceCardProps) {
+export function SentenceCard({ source, result, loading, onClose, onSave, aiTranslation, aiLoading, aiError, aiReady, onAiTranslate, structure, structureLoading, structureError, onAnalyze, anchor, stageWidth }: SentenceCardProps) {
   const t = useT();
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
+  const floating = !!anchor && stageWidth !== undefined;
+  const pos = floating ? placeSentence(anchor!, stageWidth!) : null;
 
   useEffect(() => { setSaveState("idle"); }, [source]);
 
@@ -154,7 +174,13 @@ export function SentenceCard({ source, result, loading, onClose, onSave, aiTrans
   };
 
   return (
-    <div className="sentence-card" role="region" aria-label={t("Translation panel")}>
+    <div
+      className={floating ? "sentence-card floating" : "sentence-card"}
+      role={floating ? "dialog" : "region"}
+      aria-label={t("Translation panel")}
+      style={pos ?? undefined}
+      onPointerDown={floating ? (e) => e.stopPropagation() : undefined}
+    >
       <div className="wc-head">
         <div className="wc-title"><strong>{t("Sentence translation")}</strong></div>
         <button className="wc-close" onClick={onClose} aria-label={t("Close translation panel")} title={t("Close translation panel")}>
@@ -188,7 +214,15 @@ export function SentenceCard({ source, result, loading, onClose, onSave, aiTrans
             {structureLoading ? t("Analyzing…") : structure ? t("Analyze again") : t("Analyze structure")}
           </button>
           {structureError && <div className="sc-ai-error" role="status">{structureError}</div>}
-          {structure && <div className="sc-structure-result">{structure}</div>}
+          {/* M8+: render the AI's markdown (### headings, **bold**, lists) as real rich text
+              instead of showing raw syntax. HTML/images/links are stripped for safety. */}
+          {structure && (
+            <div className="sc-structure-result sc-md">
+              <ReactMarkdown skipHtml disallowedElements={["img", "a", "script", "style"]} remarkPlugins={[remarkBreaks]}>
+                {structure}
+              </ReactMarkdown>
+            </div>
+          )}
         </details>
         <details className="sc-gloss-details">
           <summary>{t("Word-by-word glossary (offline)")}</summary>

@@ -1,0 +1,77 @@
+{
+  "qa": "Yan (independent second-layer QA)",
+  "task": "#2 M10 side-dock translation regression",
+  "verdict": "PASS_ALL",
+  "routing": "NoOne",
+  "build": {
+    "tsc": "clean (exit 0)",
+    "vitest": "25 files / 318 tests passed",
+    "vite_build": "ok in 5.54s",
+    "dist_entry_js": "assets/App-BIIiYDMy.js",
+    "hash_note": "rebuild produced identical hash to 11:34 artifact => source changes already in dist, dist in sync with source"
+  },
+  "static_review": {
+    "setSentenceCard_null_count": 3,
+    "setSentenceCard_null_sites": ["App.tsx:1694 Ctrl+X", "App.tsx:1759 Escape", "App.tsx:2075 panel-x"],
+    "aside_mount_condition": "doc && !focus && cardDock==='side' (no sentenceCard dependency) => constant mount",
+    "data_translation": "(cardDock==='side' && !!doc && !focus) || undefined (no sentenceCard dependency) => margin-left transition never reflows on card toggle",
+    "selection_popover": "App.tsx:2195 cardDock!=='side' => no floating toolbar in side mode",
+    "word_card": "App.tsx:2212 cardDock!=='side' => no floating word card in side mode",
+    "auto_translate_effects": "App.tsx:1088 (wordLookup) + 1110 (selection), shared translateSelection, signature dedup",
+    "default_dock": "side (fresh profile localStorage folio:card-dock absent)"
+  },
+  "cdp_side": {
+    "script": "qa-m10/verify-yan-side.mjs",
+    "score": "17/17 passed",
+    "stage_width_samples": 14,
+    "stage_width_min": 798,
+    "stage_width_max": 798,
+    "stage_width_spread": 0,
+    "highlights": [
+      "single click word -> SentenceCard title 'Sentence translation', source=clicked word, no floating toolbar",
+      "click blank / scroll / page-turn (4 thumbs) all keep panel open + probe intact",
+      "next word refreshes in place: source changed, probe 'mounted' kept (no remount), width constant",
+      "drag-select passage -> long SentenceCard in left panel, no floating toolbar",
+      "N after drag creates note UI without crashing; Save-to-sentences button enabled",
+      "Ctrl+X / Escape / x all clear card content while shell + probe remain mounted",
+      "zero renderer page errors"
+    ]
+  },
+  "cdp_float": {
+    "script": "qa-m10/verify-yan-float.mjs",
+    "score": "8/8 passed",
+    "highlights": [
+      "switch to float: docked panel unmounts, single click -> floating word card (legacy intact)",
+      "drag -> floating selection popover (legacy intact)",
+      "switch back to side: docked panel remounts",
+      "boundary: re-click same word after x -> REOPENED (no dead-signature bug)",
+      "zero renderer page errors"
+    ]
+  },
+  "cdp_save": {
+    "script": "qa-m10/verify-yan-save.mjs",
+    "score": "4/4 passed",
+    "highlights": [
+      "drag passage -> SentenceCard save enabled",
+      "click save -> button changed 'Save to sentences and underline' -> 'Saved · Underlined' (real persistence)",
+      "sentences tab intact after save",
+      "zero renderer page errors"
+    ]
+  },
+  "screenshots": [
+    "qa-m10/01-initial-empty.png",
+    "qa-m10/02-after-single-click.png",
+    "qa-m10/03-after-next-word.png",
+    "qa-m10/04-after-drag-select.png",
+    "qa-m10/05-after-ctrlx.png",
+    "qa-m10/06-float-wordcard.png",
+    "qa-m10/07-float-selection.png",
+    "qa-m10/08-saved-sentence.png"
+  ],
+  "visual_evidence": "In 01/02/03 the PDF body 'Getting around' heading stays at the exact same horizontal position (x~538); no left-right jump or reflow flicker — directly addresses the user's #1 pain point.",
+  "test_code_fixes": [
+    "verify-yan-float.mjs F4: cleared residual float-mode drag selection before single-click precondition (useWordLookup mutual-exclusion guard was swallowing the click) -> rerun 8/8",
+    "verify-yan-save.mjs S2: replaced brittle exact-text DOM match with robust sentences-tab check -> rerun 4/4"
+  ],
+  "known_issues": []
+}

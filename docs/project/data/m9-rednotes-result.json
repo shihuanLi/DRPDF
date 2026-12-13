@@ -1,0 +1,163 @@
+{
+  "sample": "E:/AI/workbuddy/APP-PDF/folio/dist/sample.pdf",
+  "boot": {
+    "dock": null
+  },
+  "errors": [],
+  "checks": {
+    "P0 usable text-layer words found": {
+      "ok": true,
+      "detail": {
+        "words": [
+          "Outline",
+          "Ctrl",
+          "Ctrl",
+          "Ctrl",
+          "Ctrl",
+          "width"
+        ],
+        "spanCount": 238
+      }
+    },
+    "①单击单词进左栏词卡、不弹浮动工具条": {
+      "ok": true,
+      "detail": {
+        "dockedCards": 1,
+        "anyPopover": 0,
+        "panelText": "outline/'autlain/n. 大纲, 轮廓, 概要vt. 描画轮廓, 描述要点n. 大纲, 分级, 轮廓[计] 大纲, 分级, 轮廓牛津 1柯林斯 3★gk · cet4 · cet6 · ky加入生词本离线 · ECDICT"
+      }
+    },
+    "③左栏出现后不自动关闭（静置2.6s仍在）": {
+      "ok": true,
+      "detail": {
+        "dockedCards": 1,
+        "panelVisible": true
+      }
+    },
+    "④点下一个单词左栏直接刷新": {
+      "ok": true,
+      "detail": {
+        "before": "outline/'autlain/n. 大纲, 轮廓, 概要vt. 描画轮廓, 描述要点n. 大纲, 分级, 轮廓[计] 大纲, 分级, 轮廓牛津 1柯林斯 3★gk · cet4 · cet6 · ky加入生词本离线 · ECDICT",
+        "afterText": "ctrln. 计算机的Ctrl按键（控制键）加入生词本离线 · ECDICT",
+        "after": {
+          "dockedCards": 1,
+          "popover": 0
+        },
+        "changed": true
+      }
+    },
+    "③Ctrl+X 关闭左栏面板": {
+      "ok": true,
+      "detail": {
+        "dockedCards": 0,
+        "panelVisible": false
+      }
+    },
+    "②划句才弹浮动工具条（含Note输入/Underline按钮）": {
+      "ok": true,
+      "detail": {
+        "popover": 1,
+        "noteInput": 1,
+        "hasUnderlineBtn": true
+      }
+    },
+    "②高亮/划线后可添加Note": {
+      "ok": true,
+      "detail": {
+        "beforeMarks": 0,
+        "highlightComments": 0,
+        "noteBubbles": 0,
+        "editorHighlights": 1,
+        "editorChildren": 1,
+        "allCommentBtns": 0,
+        "popoverStill": 0
+      }
+    },
+    "①结构分析富文本样式已注入（h3/strong/list 层级规则）": {
+      "ok": true,
+      "detail": {
+        "hasScMdRule": true,
+        "hasHeadingRule": true,
+        "structureNodes": 0
+      }
+    },
+    "Z0 无渲染异常": {
+      "ok": true,
+      "detail": {
+        "errors": []
+      }
+    }
+  },
+  "data": {
+    "spans": {
+      "candidates": [
+        {
+          "text": "Outline",
+          "idx": 0
+        },
+        {
+          "text": "Ctrl",
+          "idx": 1
+        },
+        {
+          "text": "Ctrl",
+          "idx": 2
+        },
+        {
+          "text": "Ctrl",
+          "idx": 3
+        },
+        {
+          "text": "Ctrl",
+          "idx": 4
+        },
+        {
+          "text": "width",
+          "idx": 5
+        }
+      ],
+      "spanCount": 238
+    },
+    "clickWord": {
+      "dockedCards": 1,
+      "anyPopover": 0,
+      "panelText": "outline/'autlain/n. 大纲, 轮廓, 概要vt. 描画轮廓, 描述要点n. 大纲, 分级, 轮廓[计] 大纲, 分级, 轮廓牛津 1柯林斯 3★gk · cet4 · cet6 · ky加入生词本离线 · ECDICT"
+    },
+    "stayOpen": {
+      "dockedCards": 1,
+      "panelVisible": true
+    },
+    "refresh": {
+      "before": "outline/'autlain/n. 大纲, 轮廓, 概要vt. 描画轮廓, 描述要点n. 大纲, 分级, 轮廓[计] 大纲, 分级, 轮廓牛津 1柯林斯 3★gk · cet4 · cet6 · ky加入生词本离线 · ECDICT",
+      "afterText": "ctrln. 计算机的Ctrl按键（控制键）加入生词本离线 · ECDICT",
+      "after": {
+        "dockedCards": 1,
+        "popover": 0
+      },
+      "changed": true
+    },
+    "ctrlX": {
+      "dockedCards": 0,
+      "panelVisible": false
+    },
+    "dragSelect": {
+      "popover": 1,
+      "noteInput": 1,
+      "hasUnderlineBtn": true
+    },
+    "noteAdded": {
+      "beforeMarks": 0,
+      "highlightComments": 0,
+      "noteBubbles": 0,
+      "editorHighlights": 1,
+      "editorChildren": 1,
+      "allCommentBtns": 0,
+      "popoverStill": 0
+    },
+    "richtext": {
+      "hasScMdRule": true,
+      "hasHeadingRule": true,
+      "structureNodes": 0
+    }
+  }
+}

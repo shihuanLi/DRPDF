@@ -1,13 +1,13 @@
 # 项目开发资料 / Project Development Docs
 
-本目录收录 Folio PDF 精读工具（fork + 定制开发）从 M1 到 M8 的完整开发资料。
+本目录收录 Folio PDF 精读工具（fork + 定制开发）从 M1 到 M11 的完整开发资料。
 所有报告为**可直接用浏览器打开的 HTML 文件**，结论先行、含对照表与截图证据。
 
 ## 阅读顺序（建议）
 
 | 阶段 | 报告 | 内容 |
 |------|------|------|
-| 立项 | `reports/功能需求开发手册.html` | V2.6 需求基线，41 条 FR 功能编号 |
+| 立项 | `reports/功能需求开发手册.html` | V2.7 需求基线，FR-01 ~ FR-48（含英文写作模块需求入册） |
 | 立项 | `reports/S1-改造点对照表.html` | 需求 → 源码改造点映射 |
 | 开工 | `reports/开工速查卡.html` | 环境与命令速查 |
 | M1 | `reports/M1-功能说明与验证报告.html` | 词库识别、快速连点多窗口修复、用户视角自测 |
@@ -20,6 +20,9 @@
 | M8 | `reports/M8-六项交互增强验证报告.html` | 下划线独立、单击翻译、句子结构分析、英文完整显示、去冗余拼接、翻译快捷键 |
 | M8 复测 | `reports/M8-复测四项问题-修复与审计综合报告.html` | 侧边栏滚动 + 单击进左栏两个 Bug 的根因修复；AI 单页限制定性 |
 | M8 审计 | `reports/M8-需求审计报告.html` | 手册 41 条 FR 逐条覆盖对照 + P0/P1/P2 补强清单 |
+| M9 | `reports/M9-交互优化与写作需求入册验证报告.html` | `###`/`**` Markdown 可读化、截图红字交互、英文写作模块需求入册 |
+| M10 | `reports/M10-侧边翻译面板交互修复验证报告.html` | 单击/划句自动进左栏、常驻不收弹、切词原地刷新 |
+| M11 | `reports/M11-侧栏收起与浮窗译文修复验证报告.html` | × / Ctrl+X 收起整个侧栏；浮窗长句译文卡可见、可关闭 |
 
 ## 目录说明
 
@@ -34,6 +37,7 @@
 
 - 跑 Electron 前清除 `ELECTRON_RUN_AS_NODE`：`env -u ELECTRON_RUN_AS_NODE node docs/project/verify-scripts/verify-m8fix-qa.mjs`
 - 阅读器 UI 位于 `iframe(?reader)` 内，定位元素时需切换 frame
+- 最新回归脚本：`node docs/project/verify-scripts/verify-m11.mjs`（CDP 真实点击/键盘，结果写入 `docs/project/data/qa-m11-result.json`）
 - 脚本中的 `ROOT` 路径按本机实际路径调整
 
 ## 功能栈

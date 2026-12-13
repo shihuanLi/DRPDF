@@ -6,6 +6,9 @@
 // it collapsed. `useTextSelection` already owns the non-collapsed (drag) path; this
 // hook handles ONLY collapsed clicks, so the two paths are mutually exclusive with
 // no magic thresholds.
+//
+// A collapsed click also carries the exact word range + page so the reader can dock the
+// word as a sentence translation without a floating popover.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { lookupWord, type WordCardData } from "./dictionary";
@@ -18,10 +21,14 @@ export interface WordLookup {
   x: number;
   top: number;
   bottom: number;
+  /** Exact DOM range of the clicked word, reused when its sentence card is saved. */
+  range?: Range;
+  /** 1-based PDF page containing the clicked word. */
+  page?: number;
 }
 
-/** Expands the DOM text node under a point to the word containing it. */
-function wordAtPoint(x: number, y: number): string | null {
+/** Expands the DOM text node under a point to the word containing it, with its exact range. */
+function wordAtPoint(x: number, y: number): { word: string; range: Range } | null {
   const node = document.elementFromPoint(x, y);
   if (!node || !node.closest(".textLayer")) return null;
   const selection = document.getSelection();
@@ -55,7 +62,11 @@ function wordAtPoint(x: number, y: number): string | null {
   while (start > 0 && isWord(text[start - 1])) start--;
   while (end < text.length && isWord(text[end])) end++;
   const word = text.slice(start, end).replace(/^['-]+|['-]+$/g, "");
-  return /[A-Za-z]/.test(word) ? word : null;
+  if (!/[A-Za-z]/.test(word)) return null;
+  const wordRange = document.createRange();
+  wordRange.setStart(textNode, start);
+  wordRange.setEnd(textNode, end);
+  return { word, range: wordRange };
 }
 
 export function useWordLookup(container: HTMLElement | null, enabled: boolean) {
@@ -96,14 +107,18 @@ export function useWordLookup(container: HTMLElement | null, enabled: boolean) {
       const current = document.getSelection();
       if (hadSelection || !current || !current.isCollapsed) return;
 
-      const word = wordAtPoint(e.clientX, e.clientY);
-      if (!word) return;
+      const hit = wordAtPoint(e.clientX, e.clientY);
+      if (!hit) return;
 
+      const target = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
       const stage = (container.parentElement ?? container).getBoundingClientRect();
       const id = ++seq.current;
-      const rect = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement).getBoundingClientRect();
+      const rect = (target ?? container).getBoundingClientRect();
+      const pageEl = target?.closest(".page") as HTMLElement | null;
       setLookup({
-        word,
+        word: hit.word,
+        range: hit.range,
+        page: Number(pageEl?.dataset.pageNumber) || 1,
         entry: null,
         loading: true,
         error: null,
@@ -112,7 +127,7 @@ export function useWordLookup(container: HTMLElement | null, enabled: boolean) {
         bottom: rect.bottom - stage.top,
       });
 
-      void lookupWord(word).then((entry) => {
+      void lookupWord(hit.word).then((entry) => {
         if (seq.current !== id) return;
         setLookup((prev) => prev ? { ...prev, entry, loading: false, error: entry ? null : "未找到释义" } : null);
       }).catch((error: unknown) => {

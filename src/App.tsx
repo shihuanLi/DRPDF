@@ -359,6 +359,9 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   // M7/M8-fix: single-click lookup docks in the left panel out of the box; an explicit
   // "float" preference still switches back to the floating card over the page.
   const [cardDock, setCardDock] = useState<"float" | "side">(() => readSetting("folio:card-dock") === "float" ? "float" : "side");
+  // M11: the side column is open by default, but × / Ctrl+X must collapse the whole column.
+  // It stays mounted while open so switching sources never reflows the PDF.
+  const [translationOpen, setTranslationOpen] = useState(true);
   const [bgTheme, setBgTheme] = useState(() => readSetting("folio:bg-theme") || "default");
   // M2: vocabulary + sentence collections (loaded from IndexedDB once per app session).
   const [vocab, setVocab] = useState<VocabEntry[]>([]);
@@ -946,14 +949,9 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   // Typing in the popover's note field clears the page selection, so the popover keeps its own copy.
   const selection = pinned ?? liveSelection;
   const highlightColor = colors.highlight ?? HIGHLIGHTS[0].hex;
-  const lastLookupWord = useRef<string | null>(null);
-  useEffect(() => {
-    // M8: in left-panel mode, clicking a new word must show its card even if a sentence card
-    // is still open — otherwise the word card is hidden behind the lingering sentence card.
-    const word = wordLookup?.word ?? null;
-    if (word && word !== lastLookupWord.current && cardDock === "side") setSentenceCard(null);
-    lastLookupWord.current = word;
-  }, [wordLookup?.word, cardDock]);
+  // Click-to-translate effects live immediately after `translateSelection` so they can
+  // reuse that callback. Clicking a new source must NEVER clear the docked panel: that
+  // teardown was what made the PDF column collapse and rebuild on every click.
   const underlineColor = colors.underline ?? UNDERLINES[0].hex;
   const toolRef = useRef(tool);
   toolRef.current = tool;
@@ -997,6 +995,29 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     if (note) markupRef.current!.setNote(id, note);
   };
 
+  // Side-dock mode deliberately shows no floating toolbar, so the N shortcut has no
+  // `.pop-note` input to focus. Highlight the passage and open the existing NoteBox instead.
+  const noteSelection = useCallback(async () => {
+    const info = selection;
+    if (!info) return;
+    if (pinned) {
+      const current = document.getSelection();
+      current?.removeAllRanges();
+      current?.addRange(info.range);
+    }
+    setColors((c) => ({ ...c, highlight: highlightColor }));
+    const owner = docRef.current;
+    const id = await markupRef.current!.highlightSelection(highlightColor);
+    if (owner !== docRef.current || !id) return;
+    setPinned(null);
+    setNoteBox({
+      markId: id,
+      anchor: { x: info.x, top: info.top, bottom: info.bottom },
+      quote: info.text,
+      initial: "",
+    });
+  }, [selection, pinned, highlightColor]);
+
   // M2: saving helpers. Source metadata is attached at collection time so every word/sentence
   // remembers which PDF and page it came from (FR-14 / FR-18).
   const sourceInfo = useCallback(() => ({
@@ -1035,6 +1056,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   // the Ctrl+Shift+T shortcut, so both paths trigger identical offline + AI translation work.
   const translateSelection = useCallback((info: SelectionInfo) => {
     const source = info.text;
+    setTranslationOpen(true);
     setSentenceCard({
       source,
       result: null,
@@ -1058,6 +1080,48 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     });
   }, [runAiTranslation]);
 
+  // ── Side-dock auto translation ──────────────────────────────────────
+  // A collapsed click yields a `wordLookup`; a drag yields a non-collapsed `selection`.
+  // Each path feeds the SAME SentenceCard, so the panel refreshes in place instead of
+  // unmounting. Signatures stop scroll/resize from re-translating an unchanged source.
+  const lastAutoWord = useRef<string | null>(null);
+  const wordLookupRef = useRef(wordLookup);
+  wordLookupRef.current = wordLookup;
+  const lastAutoSelection = useRef<string | null>(null);
+
+  useEffect(() => {
+    const lookup = wordLookupRef.current;
+    const word = lookup?.word ?? null;
+    if (cardDock !== "side" || !word) {
+      lastAutoWord.current = word;
+      return;
+    }
+    if (word === lastAutoWord.current) return;
+    lastAutoWord.current = word;
+    translateSelection({
+      text: word,
+      range: lookup!.range ?? document.createRange(),
+      page: lookup!.page ?? 1,
+      x: lookup!.x,
+      top: lookup!.top,
+      bottom: lookup!.bottom,
+    });
+    // The dock renders SentenceCard, not WordCard: drop the lookup so a stale word cannot
+    // resurface and the pending ECDICT request is cancelled by useWordLookup's seq guard.
+    dismissWord();
+  }, [wordLookup?.word, cardDock, translateSelection, dismissWord]);
+
+  useEffect(() => {
+    if (cardDock !== "side" || !selection) {
+      lastAutoSelection.current = null;
+      return;
+    }
+    const signature = `${selection.page}:${selection.text}`;
+    if (signature === lastAutoSelection.current) return;
+    lastAutoSelection.current = signature;
+    translateSelection(selection);
+  }, [selection, cardDock, translateSelection]);
+
   const saveWord = useCallback(async (data: WordCardData) => {
     const r = await addWord(data, { ...sourceInfo(), context: selection?.text?.slice(0, 300) ?? "" });
     await reloadCollections();
@@ -1069,7 +1133,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     // FR-14/15: underline the saved passage so the sentence can be revealed later.
     // The selection is restored from the card's range (the popover click clears the live one).
     let markId: string | null = null;
-    if (sentenceCard.range) {
+    if (sentenceCard.range && !sentenceCard.range.collapsed) {
       const sel = document.getSelection();
       sel?.removeAllRanges();
       sel?.addRange(sentenceCard.range);
@@ -1104,6 +1168,21 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     setPinned(null);
     document.getSelection()?.removeAllRanges();
   };
+
+  // M11: the only explicit close path for the translation UI. Clearing the card alone left the
+  // empty side column mounted (which the user perceived as "cannot collapse"), so close the
+  // whole column as well. Clearing the current lookup/selection prevents the auto-translate
+  // effects from immediately reopening the same source.
+  const dismissTranslation = useCallback(() => {
+    dismissWord();
+    setPinned(null);
+    document.getSelection()?.removeAllRanges();
+    setSentenceCard(null);
+    setTranslationOpen(false);
+    setHighlightMenu(null);
+    setNoteBox(null);
+    setImageMenu(null);
+  }, [dismissWord]);
 
   // Clicking an existing highlight offers recolor, note, Ask AI, and one-click removal.
   useEffect(() => {
@@ -1546,6 +1625,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   const setCardDockTo = (next: "float" | "side") => {
     writeSetting("folio:card-dock", next);
     setCardDock(next);
+    setTranslationOpen(true);
   };
 
   const toggleFocus = async () => {
@@ -1628,15 +1708,10 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       }
 
       if (mod && !typing && !e.altKey && e.key.toLowerCase() === "x") {
-        // One keystroke clears every transient layer. Typing keeps the native Cut behaviour.
+        // One keystroke collapses the translation UI and clears every transient layer.
+        // Typing keeps the native Cut behaviour.
         e.preventDefault();
-        dismissWord();
-        setSentenceCard(null);
-        setHighlightMenu(null);
-        setNoteBox(null);
-        setImageMenu(null);
-        setPinned(null);
-        dismissSelection();
+        dismissTranslation();
         return;
       }
       if (mod && !typing && Number(viewerRef.current?.annotationEditorMode) === AnnotationEditorType.NONE
@@ -1688,7 +1763,8 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         void quickHighlight(highlightColor);
       } else if (selection && tool === "select" && /^n$/i.test(e.key)) {
         e.preventDefault();
-        document.querySelector<HTMLInputElement>(".pop-note")?.focus();
+        if (cardDock === "side") void noteSelection();
+        else document.querySelector<HTMLInputElement>(".pop-note")?.focus();
       } else if (highlightMenu && (e.key === "Delete" || e.key === "Backspace")) {
         e.preventDefault();
         removeHighlight(highlightMenu.id);
@@ -1827,7 +1903,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       data-sidebar={(sidebar && !!doc && !focus) || undefined}
       data-night={night || undefined}
       data-eraser={tool === "eraser" || undefined}
-      data-translation={!!sentenceCard || undefined}
+      data-translation={(cardDock === "side" && translationOpen && !!doc && !focus) || undefined}
       data-content-edit={contentEditing || undefined}
       data-tool={tool}
     >
@@ -1993,8 +2069,10 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
             }
           />
         )}
-        {doc && !focus && (sentenceCard || (cardDock === "side" && wordLookup)) && (
-          <aside className="translation-panel" aria-label={tr(cardDock === "side" && !sentenceCard ? "Word card" : "Translation panel")}>
+        {/* M10: stay mounted for the whole side-dock session. Unmounting or collapsing this
+            column changed the stage width and reflowed the PDF on every click. */}
+        {doc && !focus && cardDock === "side" && translationOpen && (
+          <aside className="translation-panel" aria-label={tr("Translation panel")}>
             {sentenceCard ? (
               <SentenceCard
                 source={sentenceCard.source}
@@ -2009,23 +2087,17 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
                 structureLoading={sentenceCard.structureLoading}
                 structureError={sentenceCard.structureError}
                 onAnalyze={() => void runAiStructure(sentenceCard!.source)}
-                onClose={() => setSentenceCard(null)}
+                onClose={dismissTranslation}
                 onSave={saveSentence}
               />
-            ) : wordLookup ? (
-              <WordCard
-                word={wordLookup.word}
-                entry={wordLookup.entry}
-                loading={wordLookup.loading}
-                error={wordLookup.error}
-                anchor={{ x: wordLookup.x, top: wordLookup.top, bottom: wordLookup.bottom }}
-                stageWidth={stageWidth}
-                onClose={dismissWord}
-                onSave={wordLookup.entry ? () => saveWord(wordLookup.entry!) : undefined}
-                saved={vocab.some(v => v.word === wordLookup.word.toLowerCase())}
-                docked
-              />
-            ) : null}
+            ) : (
+              <div className="translation-empty" role="status">
+                <Icon name="book" size={22} />
+                <strong>{tr("Sentence translation")}</strong>
+                <p>{tr("Click a word or select a passage to translate it here.")}</p>
+                <span>{tr("This panel stays open while you read.")}</span>
+              </div>
+            )}
           </aside>
         )}
 
@@ -2133,7 +2205,9 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
             </div>
           )}
 
-          {selection && !noteBox && !highlightMenu && (
+          {/* M10: side-dock translates the selection straight into the left panel; the
+              floating toolbar would reintroduce the "pop up then collapse" flicker. */}
+          {selection && !noteBox && !highlightMenu && cardDock !== "side" && (
             <SelectionPopover
               key={`${selection.page}:${selection.top}:${selection.text.slice(0, 40)}`}
               info={selection}
@@ -2144,13 +2218,13 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
               underlineCurrent={underlineColor}
               onHighlight={(hex, note) => void quickHighlight(hex, note)}
               onUnderline={(hex, note) => void quickUnderline(hex, note)}
-              onTranslate={() => translateSelection(selection)}
+              onTranslate={() => { translateSelection(selection); dismissSelection(); }}
               onAsk={() => { setPinned(null); askAbout(selection.text, selection.page); }}
               onPin={() => setPinned(selection)}
               onDismiss={dismissSelection}
             />
           )}
-          {wordLookup && !noteBox && !highlightMenu && cardDock !== "side" && (
+          {wordLookup && !sentenceCard && !noteBox && !highlightMenu && cardDock !== "side" && (
             <WordCard
               word={wordLookup.word}
               entry={wordLookup.entry}
@@ -2161,6 +2235,29 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
               onClose={dismissWord}
               onSave={wordLookup.entry ? () => saveWord(wordLookup.entry!) : undefined}
               saved={vocab.some(v => v.word === wordLookup.word.toLowerCase())}
+            />
+          )}
+          {/* M11: float mode previously updated sentenceCard but rendered it only in the
+              side column, so the floating "译" button looked dead. Show the same card over
+              the page, anchored to the selection that produced it. */}
+          {sentenceCard && doc && !focus && cardDock !== "side" && (
+            <SentenceCard
+              source={sentenceCard.source}
+              result={sentenceCard.result}
+              loading={sentenceCard.loading}
+              aiTranslation={sentenceCard.aiTranslation}
+              aiLoading={sentenceCard.aiLoading}
+              aiError={sentenceCard.aiError}
+              aiReady={sentenceCard.aiReady}
+              onAiTranslate={() => void runAiTranslation(sentenceCard!.source)}
+              structure={sentenceCard.structure}
+              structureLoading={sentenceCard.structureLoading}
+              structureError={sentenceCard.structureError}
+              onAnalyze={() => void runAiStructure(sentenceCard!.source)}
+              onClose={dismissTranslation}
+              onSave={saveSentence}
+              anchor={sentenceCard.anchor}
+              stageWidth={stageWidth}
             />
           )}
           {imageMenu && (

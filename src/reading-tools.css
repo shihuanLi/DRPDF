@@ -1203,6 +1203,22 @@
   overflow: hidden;
   user-select: text;
 }
+/* M11: float-mode whole-sentence translation. Kept above the selection toolbar so the
+   result is visible immediately after clicking "译"; the body scrolls for long passages. */
+.sentence-card.floating {
+  position: absolute;
+  z-index: 14;
+  width: 380px;
+  max-height: min(70vh, 520px);
+  display: flex;
+  flex-direction: column;
+  animation: pop-in 0.16s var(--ease);
+}
+.sentence-card.floating .wc-body {
+  max-height: calc(min(70vh, 520px) - 110px);
+  overflow-y: auto;
+  min-height: 0;
+}
 .translation-panel .wc-body {
   max-height: none;
   min-height: 0;
@@ -1308,6 +1324,38 @@
   border-radius: 8px;
   padding: 8px 10px;
 }
+/* M8+: rich-text rendering of the AI structure analysis. Raw ###/** syntax is gone;
+   headings become tinted section labels, bold terms stand out, lists get clear bullets. */
+.sc-structure-result.sc-md { white-space: normal; }
+.sc-structure-result.sc-md > :first-child { margin-top: 0; }
+.sc-structure-result.sc-md > :last-child { margin-bottom: 0; }
+.sc-structure-result.sc-md h1,
+.sc-structure-result.sc-md h2,
+.sc-structure-result.sc-md h3,
+.sc-structure-result.sc-md h4 {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.4;
+  margin: 10px 0 5px;
+  padding: 3px 7px;
+  color: var(--accent-text, var(--text));
+  background: var(--accent-soft, var(--surface));
+  border-left: 3px solid var(--accent, var(--line-strong, var(--line)));
+  border-radius: 4px;
+}
+.sc-structure-result.sc-md strong { font-weight: 700; color: var(--text); }
+.sc-structure-result.sc-md ul,
+.sc-structure-result.sc-md ol { margin: 4px 0 6px; padding-left: 18px; }
+.sc-structure-result.sc-md li { margin: 2px 0; }
+.sc-structure-result.sc-md p { margin: 5px 0; }
+.sc-structure-result.sc-md code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0 4px;
+}
 .word-card.docked {
   position: static;
   width: 100%;
@@ -1323,6 +1371,23 @@
   height: 100%;
 }
 .translation-panel .word-card.docked .wc-body { max-height: none; flex: 1; min-height: 0; }
+
+/* M10: stable empty state for the always-mounted side panel. Keeps its 300px column
+   identical whether a card is shown or not, so the PDF never reflows. */
+.translation-panel .translation-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 100%;
+  padding: 18px 14px;
+  text-align: center;
+  color: var(--text-2);
+}
+.translation-panel .translation-empty strong { font-size: 13px; color: var(--text); }
+.translation-panel .translation-empty p { margin: 0; font-size: 12px; line-height: 1.65; }
+.translation-panel .translation-empty span { font-size: 11px; opacity: 0.72; }
 
 /* ── M2 collection panels (vocabulary / sentences) ───────────────────── */
 .collection-search, .collection-filter {
