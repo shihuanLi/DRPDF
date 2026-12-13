@@ -86,7 +86,7 @@
     <div><span>文档版本</span><b>V2.8（写作模块评审版）</b></div>
     <div><span>编制日期</span><b>2026-12-13</b></div>
     <div><span>目标平台</span><b>桌面客户端 · fork Folio（MIT）· 服务器可选</b></div>
-    <div><span>文档状态</span><b>基座已定稿 · 自动更新已核实 · 写作模块需求已评审确认（待开发）</b></div>
+    <div><span>文档状态</span><b>基座已定稿 · 自动更新已核实 · 写作模块 S7 已开发并通过浏览器回归</b></div>
   </div>
   <div class="note" style="margin-top:18px;margin-bottom:0;">
     <b>历次路线回顾：</b>V2.1 fork Koodo（AGPL）→ V2.2 算法论证（FSRS-6）→ V2.3 多用户云端 → V2.4 识别 AGPL 冲突改选 MIT 基座 → V2.5 定稿 Folio + 逐 FR 差异清单。<br>
@@ -129,7 +129,8 @@
     <li><a href="#s24">24 产品化与云端架构（V2.3 新增）</a></li>
     <li><a href="#s25">25 三阶段产品化与闭源基座重选（V2.4 新增 · 已选定 Folio）</a></li>
     <li><a href="#s26">26 版本自动更新架构（V2.6 新增）</a></li>
-    <li><a href="#s27">27 英文写作模块（V2.7 新增 · V2.8 评审确认 · 待开发）</a></li>
+    <li><a href="#s27">27 英文写作模块（V2.7 新增 · V2.8 评审确认 · S7 已开发）</a></li>
+    <li><a href="#s28">28 S7 写作模块实现对照（FR-42 ~ FR-49）</a></li>
   </ol>
 </nav>
 
@@ -1345,10 +1346,10 @@ screenY = (pageHeight - pdfY - pdfH) * scale + offsetY   <span class="c">// Y �
 </section>
 
 <section id="s27">
-  <h2>27 英文写作模块（V2.7 新增 · V2.8 评审确认 · 待开发） <span class="badge-new">V2.8 评审确认</span></h2>
+  <h2>27 英文写作模块（V2.7 新增 · V2.8 评审确认 · S7 已开发） <span class="badge-new">S7 已开发</span></h2>
 
   <div class="note">
-    <b>状态说明：</b>本章应你的要求，<strong>先把功能需求描述清楚并入册，暂不直接开发</strong>。所有关键取舍已按你确认执行：写作与 PDF 阅读<strong>相对独立</strong>；AI 检查为<strong>手动触发、只提示不改写</strong>；一键翻译默认<strong>英译中</strong>；优先级 <strong><span class="tag p1">P1</span>（S6 之后）</strong>，作文评分/字数统计为 <strong><span class="tag p2">P2</span></strong>。V2.8 已对三项可选细节拍板（详见 27.6），开发启动前请以本章为准评审。
+    <b>状态说明：</b>本章先完成需求入册与评审，随后按 V2.8 的 FR-42 ~ FR-49 <strong>完成 S7 开发</strong>：写作与 PDF 阅读<strong>相对独立</strong>；AI 检查为<strong>手动触发、只提示不改写</strong>；一键翻译默认<strong>英译中</strong>；作文评分/字数统计为 <strong><span class="tag p2">P2</span></strong> 且已随本次实现落地。三项可选细节已按 V2.8 拍板（详见 27.6），实现对照见第 28 章。
   </div>
 
   <h3>27.1 一句话定位与产品边界</h3>
@@ -1457,7 +1458,25 @@ draft_scores (id, draftId, wordCount, sentenceCount, paragraphCount,
   </div>
 </section>
 
-<footer>英文 PDF 精读辅助工具 · 功能需求开发手册 V2.8（写作模块评审版） · 编制于 2026-12-13 · 需求定义(1-12) + 开发设计(13-21) + Folio 改造(22,定稿) + 算法论证(23) + 产品化云端(24) + 三阶段闭源基座(25) + 版本自动更新(26) + 英文写作模块(27,V2.8评审确认待开发) · 待个人电脑开发</footer>
+<section id="s28">
+  <h2>28 S7 写作模块实现对照（FR-42 ~ FR-49） <span class="badge-new">S7 完成</span></h2>
+  <div class="note">
+    <b>实现结论：</b>V2.8 定义的 8 条写作需求已全部落地，入口为欢迎页「Draft Studio」与更多菜单；数据与 PDF 书架完全隔离。AI 检查/翻译/评分均为手动触发，未配置供应商时给中文引导；字数统计为纯本地计算。
+  </div>
+  <table>
+    <tr><th>需求</th><th>实现</th><th>验证</th></tr>
+    <tr><td>FR-42 独立入口与文稿管理</td><td><code>DraftStudio.tsx</code> 三栏写作区；新建/切换/删除文稿；列表按更新时间排序</td><td>W1 / W3 / W10</td></tr>
+    <tr><td>FR-43 编辑器与草稿持久化</td><td>标题 + 正文输入，500ms 防抖自动保存；<code>drafts</code> store</td><td>W2 / W3</td></tr>
+    <tr><td>FR-44 本地 + 外链图片</td><td>本地图片存 Blob，外链只存 http(s) URL；正文插入 <code>draft-image:</code> 占位；缩略图可调宽度、可删除</td><td>W4 / W5</td></tr>
+    <tr><td>FR-45/46 AI 检查（仅提示）</td><td><code>folio:ai-check-writing</code> 返回结构化提示；界面只有「忽略」，无应用/替换按钮，正文不改写</td><td>W6</td></tr>
+    <tr><td>FR-47 一键全文翻译</td><td>复用 Ask AI 配置的 <code>folio:ai-translate</code>，中文译文独立展示</td><td>W7</td></tr>
+    <tr><td>FR-48 导出</td><td>TXT/MD 导出，正文中图片占位解析为外链 URL 或本地图片 data URL，可附检查结果与评分</td><td>W9</td></tr>
+    <tr><td>FR-49 评分 / 字数统计（P2）</td><td>词/句/段本地实时统计（忽略图片占位与 URL）；<code>folio:ai-score-writing</code> 返回四维评分与中文简评</td><td>W2 / W8</td></tr>
+  </table>
+  <p class="muted">验证证据：Vitest 27 文件 / 329 例通过；Electron CDP 真实点击/输入回归 12/12 通过；Vite 构建通过，入口 <code>App-CSzrpMi2.js</code>。详细截图与日志见 <code>M12-英文写作模块开发验证报告.html</code> 与 <code>docs/project/data/qa-s7-result.json</code>。</p>
+</section>
+
+<footer>英文 PDF 精读辅助工具 · 功能需求开发手册 V2.8（写作模块评审版） · 编制于 2026-12-13 · 需求定义(1-12) + 开发设计(13-21) + Folio 改造(22,定稿) + 算法论证(23) + 产品化云端(24) + 三阶段闭源基座(25) + 版本自动更新(26) + 英文写作模块(27,S7已开发) + S7实现对照(28)</footer>
 
 </div>
 </body>

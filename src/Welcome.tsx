@@ -62,10 +62,12 @@ interface Props {
   onOpenUrl: () => void;
   onOpenRecent: (file: RecentFile) => void;
   onSample: () => void;
+  /** S7: open the independent Draft Studio instead of the PDF library. */
+  onOpenDrafts: () => void;
   loading: boolean;
 }
 
-export function Welcome({ active, onPick, onOpenUrl, onOpenRecent, onSample, loading }: Props) {
+export function Welcome({ active, onPick, onOpenUrl, onOpenRecent, onSample, onOpenDrafts, loading }: Props) {
   const t = useT();
   const [recent, setRecent] = useState<RecentFile[]>([]);
   const [recentError, setRecentError] = useState<string | null>(null);
@@ -116,6 +118,9 @@ export function Welcome({ active, onPick, onOpenUrl, onOpenRecent, onSample, loa
           </button>
           <button className="link" onClick={onSample}>
             <Icon name="book" size={15} /> {t("Try a sample document")}
+          </button>
+          <button className="link" onClick={onOpenDrafts} data-testid="welcome-drafts">
+            <Icon name="edit" size={15} /> {t("Draft Studio")}
           </button>
         </div>
 

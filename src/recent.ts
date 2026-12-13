@@ -19,6 +19,11 @@ const AI = "ai";
 export const OCR = "ocr";
 export const VOCABULARY = "vocabulary";
 export const SENTENCES = "sentences";
+// S7 writing module: independent draft studio stores (FR-42 ~ FR-49).
+export const DRAFTS = "drafts";
+export const DRAFT_IMAGES = "draft_images";
+export const DRAFT_CHECKS = "draft_checks";
+export const DRAFT_SCORES = "draft_scores";
 const MAX_RECENT = 8;
 /** Bigger files aren't kept in Recent: each entry stores the whole PDF, so a few 300 MB downloads would be gigabytes of copies on disk. */
 export const MAX_RECENT_FILE_BYTES = 50 * 1024 * 1024;
@@ -27,7 +32,7 @@ let connection: Promise<IDBDatabase> | null = null;
 export function openFolioDatabase(): Promise<IDBDatabase> {
   if (connection) return connection;
   connection = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 8);
+    const req = indexedDB.open(DB_NAME, 9);
     req.onupgradeneeded = event => {
       const database = req.result;
       // Older cards can pair one file's preview and position with another file's bytes.
@@ -52,6 +57,23 @@ export function openFolioDatabase(): Promise<IDBDatabase> {
         const s = database.createObjectStore(SENTENCES, { keyPath: "id" });
         s.createIndex("byDoc", "docId");
         s.createIndex("byCreated", "createdAt");
+      }
+      // S7: Draft Studio. Each child store indexes by draftId so a draft can be deleted atomically.
+      if (!database.objectStoreNames.contains(DRAFTS)) {
+        const s = database.createObjectStore(DRAFTS, { keyPath: "id" });
+        s.createIndex("byUpdated", "updatedAt");
+      }
+      if (!database.objectStoreNames.contains(DRAFT_IMAGES)) {
+        const s = database.createObjectStore(DRAFT_IMAGES, { keyPath: "id" });
+        s.createIndex("byDraft", "draftId");
+      }
+      if (!database.objectStoreNames.contains(DRAFT_CHECKS)) {
+        const s = database.createObjectStore(DRAFT_CHECKS, { keyPath: "id" });
+        s.createIndex("byDraft", "draftId");
+      }
+      if (!database.objectStoreNames.contains(DRAFT_SCORES)) {
+        const s = database.createObjectStore(DRAFT_SCORES, { keyPath: "id" });
+        s.createIndex("byDraft", "draftId");
       }
     };
     req.onsuccess = () => {

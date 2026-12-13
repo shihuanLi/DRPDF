@@ -1,0 +1,189 @@
+{
+  "generatedAt": "2026-12-13T06:10:43.863Z",
+  "results": [
+    {
+      "name": "P0 welcome has Draft Studio entry",
+      "ok": true,
+      "detail": {}
+    },
+    {
+      "name": "W1 Draft Studio opens with one draft",
+      "ok": true,
+      "detail": {
+        "draftStudio": true,
+        "welcome": false,
+        "drafts": 1,
+        "title": "Untitled draft",
+        "body": "",
+        "stats": "0 words · 0 sentences · 0 paragraphs",
+        "images": 0,
+        "checks": 0,
+        "translation": null,
+        "score": null,
+        "status": null,
+        "bodyHasPlaceholder": false
+      }
+    },
+    {
+      "name": "W2 local word statistics update while typing",
+      "ok": true,
+      "detail": {
+        "draftStudio": true,
+        "welcome": false,
+        "drafts": 1,
+        "title": "QA Essay",
+        "body": "Hello world. This is a draft!\n\nIt has two paragraphs.",
+        "stats": "10 words · 3 sentences · 2 paragraphs",
+        "images": 0,
+        "checks": 0,
+        "translation": null,
+        "score": null,
+        "status": null,
+        "bodyHasPlaceholder": false
+      }
+    },
+    {
+      "name": "W3 draft autosaves and reopens from IndexedDB",
+      "ok": true,
+      "detail": {
+        "draftStudio": true,
+        "welcome": false,
+        "drafts": 2,
+        "title": "QA Essay",
+        "body": "Hello world. This is a draft!\n\nIt has two paragraphs.",
+        "stats": "10 words · 3 sentences · 2 paragraphs",
+        "images": 0,
+        "checks": 0,
+        "translation": null,
+        "score": null,
+        "status": null,
+        "bodyHasPlaceholder": false
+      }
+    },
+    {
+      "name": "W4 local image inserted with inline placeholder",
+      "ok": true,
+      "detail": {
+        "draftStudio": true,
+        "welcome": false,
+        "drafts": 2,
+        "title": "QA Essay",
+        "body": "Hello world. This is a draft!\n\nIt has two paragraphs.\n\n![dot.png](draft-image:bff5c238-fd18-441b-9eb8-3171feeec59a)\n",
+        "stats": "10 words · 3 sentences · 2 paragraphs",
+        "images": 1,
+        "checks": 0,
+        "translation": null,
+        "score": null,
+        "status": "Image added.",
+        "bodyHasPlaceholder": true
+      }
+    },
+    {
+      "name": "W5 external image URL allowed and stored without download",
+      "ok": true,
+      "detail": {
+        "draftStudio": true,
+        "welcome": false,
+        "drafts": 2,
+        "title": "QA Essay",
+        "body": "Hello world. This is a draft!\n\nIt has two paragraphs.\n\n![dot.png](draft-image:bff5c238-fd18-441b-9eb8-3171feeec59a)\n\n![Linked image](draft-image:01746122-e5f2-43ce-bf06-b24db8a27bdf)\n",
+        "stats": "10 words · 3 sentences · 2 paragraphs",
+        "images": 2,
+        "checks": 0,
+        "translation": null,
+        "score": null,
+        "status": "Linked image added. The URL is stored, not downloaded.",
+        "bodyHasPlaceholder": true
+      }
+    },
+    {
+      "name": "W6 AI check returns hints only and never rewrites the draft",
+      "ok": true,
+      "detail": {
+        "checks": 2,
+        "applyButtons": 0,
+        "bodyKept": true
+      }
+    },
+    {
+      "name": "W7 whole-draft translation renders Chinese result",
+      "ok": true,
+      "detail": {
+        "draftStudio": true,
+        "welcome": false,
+        "drafts": 2,
+        "title": "QA Essay",
+        "body": "Hello world. This is a draft!\n\nIt has two paragraphs.\n\n![dot.png](draft-image:bff5c238-fd18-441b-9eb8-3171feeec59a)\n\n![Linked image](draft-image:01746122-e5f2-43ce-bf06-b24db8a27bdf)\n",
+        "stats": "10 words · 3 sentences · 2 paragraphs",
+        "images": 2,
+        "checks": 2,
+        "translation": "这是一段测试译文。",
+        "score": null,
+        "status": "Translation ready.",
+        "bodyHasPlaceholder": true
+      }
+    },
+    {
+      "name": "W8 manual score renders with local word counts",
+      "ok": true,
+      "detail": {
+        "draftStudio": true,
+        "welcome": false,
+        "drafts": 2,
+        "title": "QA Essay",
+        "body": "Hello world. This is a draft!\n\nIt has two paragraphs.\n\n![dot.png](draft-image:bff5c238-fd18-441b-9eb8-3171feeec59a)\n\n![Linked image](draft-image:01746122-e5f2-43ce-bf06-b24db8a27bdf)\n",
+        "stats": "10 words · 3 sentences · 2 paragraphs",
+        "images": 2,
+        "checks": 2,
+        "translation": "这是一段测试译文。",
+        "score": "84/100Structure: 88Word choice: 76Grammar: 82Length: 90结构清晰，可增加细节。",
+        "status": "Score ready. Word counts were calculated locally.",
+        "bodyHasPlaceholder": true
+      }
+    },
+    {
+      "name": "W9 Markdown export completes",
+      "ok": true,
+      "detail": {
+        "draftStudio": true,
+        "welcome": false,
+        "drafts": 2,
+        "title": "QA Essay",
+        "body": "Hello world. This is a draft!\n\nIt has two paragraphs.\n\n![dot.png](draft-image:bff5c238-fd18-441b-9eb8-3171feeec59a)\n\n![Linked image](draft-image:01746122-e5f2-43ce-bf06-b24db8a27bdf)\n",
+        "stats": "10 words · 3 sentences · 2 paragraphs",
+        "images": 2,
+        "checks": 2,
+        "translation": "这是一段测试译文。",
+        "score": "84/100Structure: 88Word choice: 76Grammar: 82Length: 90结构清晰，可增加细节。",
+        "status": "Markdown exported.",
+        "bodyHasPlaceholder": true
+      }
+    },
+    {
+      "name": "W10 draft delete removes the current draft and its images",
+      "ok": true,
+      "detail": {
+        "draftStudio": true,
+        "welcome": false,
+        "drafts": 1,
+        "title": "Untitled draft",
+        "body": "",
+        "stats": "0 words · 0 sentences · 0 paragraphs",
+        "images": 0,
+        "checks": 0,
+        "translation": null,
+        "score": null,
+        "status": "Draft deleted.",
+        "bodyHasPlaceholder": false
+      }
+    },
+    {
+      "name": "No renderer page errors",
+      "ok": true,
+      "detail": []
+    }
+  ],
+  "errors": [],
+  "passed": 12,
+  "total": 12
+}

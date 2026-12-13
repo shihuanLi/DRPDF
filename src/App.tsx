@@ -21,6 +21,7 @@ import type { DocumentTabs, OpenSource } from "./documentTabs";
 import { SearchResults } from "./SearchResults";
 import { Icon, type IconName } from "./icons";
 import { Welcome } from "./Welcome";
+import DraftStudio from "./DraftStudio";
 import { Sidebar, type SidebarTab } from "./Sidebar";
 import { MarkupController, type Mark, type MarkupState } from "./markup";
 import { HighlightMenu, NoteBox, SelectionPopover, useTextSelection, type SelectionInfo } from "./Selection";
@@ -231,6 +232,9 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   const savingCopy = useRef(false);
 
   const [doc, setDoc] = useState<OpenDoc | null>(null);
+  // S7: independent Draft Studio view. Opening a PDF always returns to the reader.
+  const [view, setView] = useState<"reader" | "drafts">("reader");
+  useEffect(() => { if (doc) setView("reader"); }, [doc?.id]);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
   const [textStatus, setTextStatus] = useState<string | null>(null);
@@ -1991,6 +1995,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
                     { kind: "action", icon: "expand", label: "Focus mode", shortcut: "F", onSelect: toggleFocus },
                   ] as MoreItem[])
                 : []),
+              ...(doc ? [] : ([{ kind: "action", icon: "edit", label: "Draft Studio", onSelect: () => setView("drafts") }] as MoreItem[])),
               { kind: "action", icon: "settings", label: "Settings", shortcut: keys("Ctrl ,"), onSelect: () => setDialog("settings") },
               { kind: "action", icon: "keyboard", label: "Keyboard shortcuts", shortcut: "?", onSelect: () => setDialog("shortcuts") },
               { kind: "action", icon: "info", label: "About Folio", onSelect: () => setDialog("about") },
@@ -2329,8 +2334,9 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         )}
       </div>
 
-      {!doc && <Welcome active={active} onPick={pickFile} onOpenUrl={() => openUrlDialog()} onOpenRecent={file => tabs.open([{ kind: "blob", name: file.name, blob: file.data, recentId: file.id }])}
-        onSample={() => tabs.open([{ kind: "sample", name: "Folio sample.pdf" }])} loading={loading} />}
+      {!doc && view === "drafts" && <DraftStudio active={active} onBack={() => setView("reader")} />}
+      {!doc && view === "reader" && <Welcome active={active} onPick={pickFile} onOpenUrl={() => openUrlDialog()} onOpenRecent={file => tabs.open([{ kind: "blob", name: file.name, blob: file.data, recentId: file.id }])}
+        onSample={() => tabs.open([{ kind: "sample", name: "Folio sample.pdf" }])} onOpenDrafts={() => setView("drafts")} loading={loading} />}
 
       {loading && doc && <div className="loading-bar" />}
 

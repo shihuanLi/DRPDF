@@ -134,6 +134,8 @@ interface FolioAi {
   cnModels(provider: CnProvider): Promise<{ ok: boolean; models?: OpenRouterModel[]; error?: string }>;
   translate(request: { provider: string; model: string; text: string }): Promise<{ ok: boolean; translation?: string; error?: string }>;
   analyze(request: { provider: string; model: string; text: string }): Promise<{ ok: boolean; analysis?: string; error?: string }>;
+  checkWriting(request: { provider: string; model: string; text: string }): Promise<{ ok: boolean; result?: string; error?: string }>;
+  scoreWriting(request: { provider: string; model: string; text: string }): Promise<{ ok: boolean; result?: string; error?: string }>;
   ask(request: { id: string; provider: "chatgpt" | "claude" | "agy" | "gemini" | "openrouter" | "custom" | CnProvider; model: string; document: { name: string; text: string; truncated: boolean; recognized: boolean };
     messages: AiMessage[] }): Promise<boolean>;
   cancel(id: string): Promise<boolean>;

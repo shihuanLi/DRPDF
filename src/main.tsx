@@ -4,6 +4,7 @@ import { takeUpgradeNotes } from "./releaseNotes";
 import "pdfjs-dist/web/pdf_viewer.css";
 import "./styles.css";
 import "./reading-tools.css";
+import "./draft-studio.css";
 
 const root = document.getElementById("root")!;
 const reader = (window.frameElement as ReaderFrame | null)?.readerContext;

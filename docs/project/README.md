@@ -1,13 +1,13 @@
 # 项目开发资料 / Project Development Docs
 
-本目录收录 Folio PDF 精读工具（fork + 定制开发）从 M1 到 M11 的完整开发资料。
+本目录收录 Folio PDF 精读工具（fork + 定制开发）从 M1 到 M12 的完整开发资料。
 所有报告为**可直接用浏览器打开的 HTML 文件**，结论先行、含对照表与截图证据。
 
 ## 阅读顺序（建议）
 
 | 阶段 | 报告 | 内容 |
 |------|------|------|
-| 立项 | `reports/功能需求开发手册.html` | V2.8 需求基线，FR-01 ~ FR-49（英文写作模块 V2.8 评审确认：外链图片、只提示不改写、评分/字数统计 P2） |
+| 立项 | `reports/功能需求开发手册.html` | V2.8 需求基线，FR-01 ~ FR-49；第 27 章写作模块 S7 已开发，第 28 章为实现对照 |
 | 立项 | `reports/S1-改造点对照表.html` | 需求 → 源码改造点映射 |
 | 开工 | `reports/开工速查卡.html` | 环境与命令速查 |
 | M1 | `reports/M1-功能说明与验证报告.html` | 词库识别、快速连点多窗口修复、用户视角自测 |
@@ -23,6 +23,7 @@
 | M9 | `reports/M9-交互优化与写作需求入册验证报告.html` | `###`/`**` Markdown 可读化、截图红字交互、英文写作模块需求入册 |
 | M10 | `reports/M10-侧边翻译面板交互修复验证报告.html` | 单击/划句自动进左栏、常驻不收弹、切词原地刷新 |
 | M11 | `reports/M11-侧栏收起与浮窗译文修复验证报告.html` | × / Ctrl+X 收起整个侧栏；浮窗长句译文卡可见、可关闭 |
+| M12 | `reports/M12-英文写作模块开发验证报告.html` | S7 Draft Studio：文稿 CRUD、本地/外链图片、AI 检查不改写、全文译中、评分/字数统计、TXT/MD 导出 |
 
 ## 目录说明
 
@@ -37,7 +38,8 @@
 
 - 跑 Electron 前清除 `ELECTRON_RUN_AS_NODE`：`env -u ELECTRON_RUN_AS_NODE node docs/project/verify-scripts/verify-m8fix-qa.mjs`
 - 阅读器 UI 位于 `iframe(?reader)` 内，定位元素时需切换 frame
-- 最新回归脚本：`node docs/project/verify-scripts/verify-m11.mjs`（CDP 真实点击/键盘，结果写入 `docs/project/data/qa-m11-result.json`）
+- 阅读器回归：`node docs/project/verify-scripts/verify-m11.mjs`（CDP 真实点击/键盘）
+- 写作模块回归：`node docs/project/verify-scripts/verify-s7.mjs`（CDP 真实点击/输入，AI 桥接打桩，结果写入 `docs/project/data/qa-s7-result.json`）
 - 脚本中的 `ROOT` 路径按本机实际路径调整
 
 ## 功能栈

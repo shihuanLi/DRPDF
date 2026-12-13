@@ -710,6 +710,67 @@ function register(handle, send, { confirmLocal } = {}) {
     if (!analysis) throw new Error("The AI returned an empty analysis.");
     return { ok: true, analysis };
   });
+  // S7 Draft Studio: one-shot writing check. Returns structured Chinese hints only —
+  // the caller is forbidden from applying suggestions to the draft automatically.
+  handle("folio:ai-check-writing", async (_event, req) => {
+    if (!req || typeof req.text !== "string" || !req.text.trim() || req.text.length > 20000
+      || typeof req.provider !== "string" || typeof req.model !== "string" || !req.model.trim()) {
+      throw new Error("Invalid writing-check request.");
+    }
+    const ask = { chatgpt: askChatGPT, claude: askClaude, agy: agy.ask, gemini: gemini.ask,
+      openrouter: openRouter.ask, custom: customEndpoint.ask,
+      ...Object.fromEntries(CN_IDS.map((id) => [id, cnEndpoints[id].ask])) }[req.provider];
+    if (!ask) throw new Error("Unknown AI provider.");
+    const prompt = "You are an English writing coach for Chinese learners. Review the English "
+      + "draft inside <text> tags for STRUCTURE, WORD CHOICE and GRAMMAR. Return ONLY a JSON array "
+      + "(no markdown fence, no prose) with at most 20 objects: "
+      + '{"sentence":"exact sentence from the draft","type":"structure|word|grammar","suggestion":"brief Chinese advice"}. '
+      + "Do not rewrite the whole essay and do not invent sentences not present in the draft.\n\n"
+      + "<text>\n" + req.text + "\n</text>";
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 90_000);
+    let output = "";
+    try {
+      await ask({ model: req.model.trim(),
+        document: { name: "", text: "", truncated: false, recognized: false },
+        messages: [{ role: "user", content: prompt }] },
+        (chunk) => { output += chunk; }, controller.signal);
+    } catch (error) {
+      throw new Error(`Writing check failed: ${error.message || error}`);
+    } finally { clearTimeout(timer); }
+    if (!output.trim()) throw new Error("The AI returned an empty writing check.");
+    return { ok: true, result: output.trim() };
+  });
+  // S7 FR-49: manual essay scoring. Word counts are computed locally; this channel only
+  // returns four 0-100 subscores plus a short Chinese comment.
+  handle("folio:ai-score-writing", async (_event, req) => {
+    if (!req || typeof req.text !== "string" || !req.text.trim() || req.text.length > 20000
+      || typeof req.provider !== "string" || typeof req.model !== "string" || !req.model.trim()) {
+      throw new Error("Invalid writing-score request.");
+    }
+    const ask = { chatgpt: askChatGPT, claude: askClaude, agy: agy.ask, gemini: gemini.ask,
+      openrouter: openRouter.ask, custom: customEndpoint.ask,
+      ...Object.fromEntries(CN_IDS.map((id) => [id, cnEndpoints[id].ask])) }[req.provider];
+    if (!ask) throw new Error("Unknown AI provider.");
+    const prompt = "You are an English essay grader for Chinese learners. Score the draft inside "
+      + "<text> tags on four dimensions: structure, word choice, grammar, and length appropriateness. "
+      + "Return ONLY one JSON object (no markdown fence, no prose) with integer 0-100 fields "
+      + 'structureScore, wordScore, grammarScore, lengthScore, totalScore and a string comment in Simplified Chinese. '
+      + "Be fair and concise; do not rewrite the essay.\n\n<text>\n" + req.text + "\n</text>";
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 90_000);
+    let output = "";
+    try {
+      await ask({ model: req.model.trim(),
+        document: { name: "", text: "", truncated: false, recognized: false },
+        messages: [{ role: "user", content: prompt }] },
+        (chunk) => { output += chunk; }, controller.signal);
+    } catch (error) {
+      throw new Error(`Writing score failed: ${error.message || error}`);
+    } finally { clearTimeout(timer); }
+    if (!output.trim()) throw new Error("The AI returned an empty writing score.");
+    return { ok: true, result: output.trim() };
+  });
   handle("folio:ai-chatgpt-signin", async () => {
     try { return { ok: true, status: await signInChatGPT() }; } catch (e) { return { ok: false, error: e.message }; }
   });

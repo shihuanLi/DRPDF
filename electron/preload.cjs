@@ -88,6 +88,8 @@ contextBridge.exposeInMainWorld("folioDesktop", {
     cnModels: (provider) => ipcRenderer.invoke("folio:ai-cn-models", provider),
     translate: (request) => ipcRenderer.invoke("folio:ai-translate", request),
     analyze: (request) => ipcRenderer.invoke("folio:ai-analyze", request),
+    checkWriting: (request) => ipcRenderer.invoke("folio:ai-check-writing", request),
+    scoreWriting: (request) => ipcRenderer.invoke("folio:ai-score-writing", request),
     ask: (request) => ipcRenderer.invoke("folio:ai-ask", request),
     cancel: (id) => ipcRenderer.invoke("folio:ai-cancel", id),
     /** Called with { id, type: "delta" | "done" | "error", text?, message?, code?, link? } for every answer. */

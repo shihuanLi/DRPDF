@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>M12 英文写作模块开发验证报告</title>
+<style>
+  :root { --ink:#1f2937; --muted:#5b6573; --line:#d9dee6; --bg:#f7f9fc; --panel:#fff; --accent:#c62828; --ok:#137333; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:32px 20px 64px; background:var(--bg); color:var(--ink); font:14px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif; }
+  main { max-width:1100px; margin:0 auto; }
+  header,section { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:24px 28px; box-shadow:0 2px 12px rgba(31,41,55,.05); }
+  header { margin-bottom:22px; }
+  h1 { margin:0 0 8px; font-size:26px; }
+  h2 { margin:0 0 14px; font-size:18px; border-left:4px solid var(--accent); padding-left:10px; }
+  .sub { color:var(--muted); margin:0; }
+  .badge { display:inline-block; margin-right:8px; padding:2px 10px; border-radius:999px; font-size:12px; background:#eef4ff; color:#174ea6; }
+  .badge.ok { background:#e9f6ec; color:var(--ok); }
+  section { margin-top:20px; }
+  table { width:100%; border-collapse:collapse; margin-top:8px; }
+  th,td { border:1px solid var(--line); padding:9px 11px; text-align:left; vertical-align:top; }
+  th { background:#f1f4f8; width:180px; }
+  code { background:#eef1f5; border-radius:4px; padding:1px 5px; font-family:"Cascadia Code",Consolas,monospace; font-size:12.5px; }
+  pre { background:#111827; color:#e5e7eb; border-radius:10px; padding:14px 16px; overflow:auto; font-size:12.5px; }
+  .callout { border-left:4px solid var(--ok); background:#f1f8f2; padding:12px 16px; border-radius:8px; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  figure { margin:0; border:1px solid var(--line); border-radius:10px; padding:8px; }
+  figure img { display:block; width:100%; border-radius:6px; }
+  figcaption { margin-top:6px; color:var(--muted); font-size:12px; }
+  footer { margin-top:26px; color:var(--muted); font-size:12px; text-align:center; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>M12 英文写作模块开发验证报告</h1>
+  <p class="sub"><span class="badge">S7 / Draft Studio</span><span class="badge ok">12/12 CDP 回归通过</span>2026-12-13 · 按 V2.8 的 FR-42 ~ FR-49 全量实现</p>
+</header>
+
+<section>
+  <h2>一、结论先行</h2>
+  <div class="callout">
+    写作模块已完成开发并接入 Folio：欢迎页与更多菜单均可进入「Draft Studio」。文稿 CRUD、自动保存、本地/外链图片、AI 手动检查（只提示不改写）、全文译中、作文评分/字数统计、TXT/MD 导出均已实现。
+    Electron 真实点击/输入回归 <strong>12/12 通过</strong>；Vitest <strong>27 文件 / 329 例通过</strong>；Vite 构建通过。
+  </div>
+</section>
+
+<section>
+  <h2>二、需求实现对照（FR-42 ~ FR-49）</h2>
+  <table>
+    <tr><th>需求</th><th>实现位置</th><th>关键行为</th></tr>
+    <tr><td>FR-42 独立入口与文稿管理</td><td><code>src/DraftStudio.tsx</code></td><td>欢迎页「Draft Studio」入口 + MoreMenu 入口；新建/切换/删除文稿；列表按更新时间排序</td></tr>
+    <tr><td>FR-43 编辑器与持久化</td><td><code>src/drafts.ts</code></td><td>标题 + 正文编辑器，500ms 防抖自动保存至 <code>drafts</code> store；关闭重开内容恢复</td></tr>
+    <tr><td>FR-44 本地 + 外链图片</td><td><code>DraftStudio.tsx</code> / <code>drafts.ts</code></td><td>本地图片以 Blob 存储，外链仅存 http(s) URL；正文插入 <code>draft-image:</code> 占位；缩略图可调宽度、删除</td></tr>
+    <tr><td>FR-45/46 AI 写作检查</td><td><code>electron/ai.cjs</code> / <code>draftText.ts</code></td><td><code>folio:ai-check-writing</code> 返回结构/用词/语法提示；界面只有「忽略」，无应用/替换按钮，正文不改写</td></tr>
+    <tr><td>FR-47 全文翻译</td><td><code>src/draftAi.ts</code></td><td>复用 Ask AI 配置的 <code>folio:ai-translate</code>；中文译文独立展示，英文原文保持不变</td></tr>
+    <tr><td>FR-48 导出</td><td><code>src/draftText.ts</code></td><td>TXT/MD 导出；正文中的图片占位解析为外链 URL 或本地图片 data URL；可附检查结果与评分</td></tr>
+    <tr><td>FR-49 评分 / 字数统计</td><td><code>draftText.ts</code> / <code>ai.cjs</code></td><td>词/句/段本地实时统计，自动忽略图片占位与 URL；<code>folio:ai-score-writing</code> 返回四维评分与中文简评</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>三、关键实现说明</h2>
+  <table>
+    <tr><th>主题</th><th>说明</th></tr>
+    <tr><td>数据隔离</td><td>IndexedDB 版本 8 → 9，新增 <code>drafts</code> / <code>draft_images</code> / <code>draft_checks</code> / <code>draft_scores</code> 四张 store；删除文稿时在同一事务中删除其所有子数据。</td></tr>
+    <tr><td>只提示不改写</td><td>AI 返回 JSON 提示数组，UI 只渲染「原句 / 类型 / 建议」和「忽略」按钮；没有“应用/替换”入口，也不对正文做任何写回。</td></tr>
+    <tr><td>外链图片</td><td>仅接受 http(s)；只保存 URL，不下载入库；导出 Markdown 时保留链接。本地图片以 Blob 存储，导出时转 data URL，保证文件可携带。</td></tr>
+    <tr><td>字数统计</td><td>统计前先剥离 Markdown 图片占位与 URL，避免把图片 ID、链接误计为英文单词；输入时即时更新，评分时才调用 AI。</td></tr>
+    <tr><td>无 key 降级</td><td>未配置供应商时按钮仍可点，点击后显示中文引导：“请在设置 → Ask AI 连接 AI 供应商”。不会崩溃，也不会静默失败。</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>四、验证证据</h2>
+  <table>
+    <tr><th>项目</th><th>结果</th></tr>
+    <tr><td>Vite + TypeScript 构建</td><td>通过，最终入口 <code>dist/assets/App-CSzrpMi2.js</code></td></tr>
+    <tr><td>单元测试</td><td>27 文件 / 329 例通过（新增 <code>drafts.test.ts</code>、<code>draftText.test.ts</code>，并更新 DB 版本断言）</td></tr>
+    <tr><td>Electron CDP 回归</td><td>12/12 通过：入口、文稿 CRUD、自动保存、本地/外链图片、检查不改写、翻译、评分、导出、删除级联、无页面错误</td></tr>
+    <tr><td>字数样例</td><td>输入 “Hello world. This is a draft! / It has two paragraphs.” → 10 words / 3 sentences / 2 paragraphs；插入图片后统计不变</td></tr>
+    <tr><td>评分样例</td><td>模拟四维分 88/76/82/90 → 总分 84/100；字数来自本地统计</td></tr>
+  </table>
+
+  <div class="grid">
+    <figure>
+      <img src="../screenshots/s7/01-draft-studio.png" alt="写作工坊初始界面" />
+      <figcaption>01 · 三栏写作工坊：文稿列表 / 编辑器 / AI 面板</figcaption>
+    </figure>
+    <figure>
+      <img src="../screenshots/s7/02-writing-check.png" alt="写作检查结果" />
+      <figcaption>02 · AI 检查：两条提示，仅有“忽略”，正文不变</figcaption>
+    </figure>
+    <figure>
+      <img src="../screenshots/s7/03-translation-score.png" alt="译文与评分" />
+      <figcaption>03 · 中文译文与 84/100 作文评分</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
+  <h2>五、复现命令</h2>
+  <pre>cd E:/AI/workbuddy/APP-PDF/folio
+npm.cmd run build
+npm.cmd run test -- --reporter=dot
+node docs/project/verify-scripts/verify-s7.mjs
+npm.cmd run app</pre>
+</section>
+
+<section>
+  <h2>六、边界说明</h2>
+  <p>本轮按 V2.8 全量实现了 FR-42 ~ FR-49，评分/字数统计虽标为 P2，但已随 S7 一并交付。AI 检查与评分依赖用户在「设置 → Ask AI」配置供应商；CDP 验证通过替换 preload 桥接方法模拟 AI 返回，以稳定验证 UI 与解析逻辑，真实供应商调用沿用既有 <code>Ask AI</code> 链路。外链图片只保存 URL，离线时图片可能显示为占位。</p>
+</section>
+
+<footer>英文 PDF 精读辅助工具 · M12 写作模块开发验证报告 · docs/project/reports/M12-英文写作模块开发验证报告.html</footer>
+</main>
+</body>
+</html>
