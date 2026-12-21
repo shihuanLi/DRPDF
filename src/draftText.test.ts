@@ -48,6 +48,16 @@ describe("draft text helpers", () => {
     expect(rows[1].type).toBe("structure");
   });
 
+  it("keeps spelling and tense hints with the correct word form", () => {
+    const rows = parseCheckResponse(JSON.stringify([
+      { sentence: "I recieve your letter.", type: "spelling", suggestion: "拼写错误：recieve 应为 receive" },
+      { sentence: "He go to school.", type: "tense", suggestion: "时态错误：go 应为 goes" },
+    ]));
+    expect(rows.map((r) => r.type)).toEqual(["spelling", "tense"]);
+    expect(rows[0].suggestion).toContain("receive");
+    expect(rows[1].suggestion).toContain("goes");
+  });
+
   it("falls back to a readable hint when AI output is not JSON", () => {
     expect(parseCheckResponse("AI says: check tense.")[0].suggestion).toContain("check tense");
   });

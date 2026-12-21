@@ -4,6 +4,8 @@
 // This is the "read" side of FR-34 / FR-09. Future online engines plug in behind the same
 // `lookup` / `translate` shape exposed on the preload bridge; the renderer never knows which engine answered.
 
+const { isZh } = require("./locale.cjs");
+
 let dict = null;
 let loadError = null;
 
@@ -43,7 +45,7 @@ function toWordCard(entry, query) {
 function lookup(query) {
   const { dict: d, error } = load();
   if (!d || typeof query !== "string" || !query.trim()) {
-    return { ok: false, error: error || "Invalid query", entry: null };
+    return { ok: false, error: error || (isZh() ? "查询无效" : "Invalid query"), entry: null };
   }
   const word = query.trim();
   try {
@@ -61,7 +63,7 @@ function lookup(query) {
     // still resolve to an empty shell record). Treat it as not found.
     const found = !!card && !!(card.translation || card.definition);
     if (card) card.via = via;
-    return { ok: found, entry: found ? card : null, error: found ? null : "Not found" };
+    return { ok: found, entry: found ? card : null, error: found ? null : (isZh() ? "未找到" : "Not found") };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err), entry: null };
   }
@@ -75,7 +77,7 @@ function lookup(query) {
 function translateSentence(text) {
   const { dict: d, error } = load();
   if (!d || typeof text !== "string" || !text.trim()) {
-    return { ok: false, error: error || "Invalid query", text: "", glosses: [], translation: "" };
+    return { ok: false, error: error || (isZh() ? "查询无效" : "Invalid query"), text: "", glosses: [], translation: "" };
   }
   const source = text.trim().slice(0, 4000);
   const tokens = source.split(/\s+/).filter(Boolean).slice(0, 120);

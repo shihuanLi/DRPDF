@@ -1,0 +1,95 @@
+{
+  "pass": 10,
+  "total": 10,
+  "results": [
+    {
+      "name": "two hints returned",
+      "ok": true,
+      "detail": {
+        "count": 2
+      }
+    },
+    {
+      "name": "spelling tag shown",
+      "ok": true,
+      "detail": {
+        "tags": [
+          "拼写",
+          "时态"
+        ]
+      }
+    },
+    {
+      "name": "tense tag shown",
+      "ok": true,
+      "detail": {
+        "tags": [
+          "拼写",
+          "时态"
+        ]
+      }
+    },
+    {
+      "name": "correct spelling in suggestion",
+      "ok": true,
+      "detail": {
+        "texts": [
+          "拼写 I recieve your letter.拼写错误：recieve 应为 receive忽略",
+          "时态 He go to school yesterday.时态错误：go 应为 went（一般过去时）忽略"
+        ]
+      }
+    },
+    {
+      "name": "correct tense in suggestion",
+      "ok": true,
+      "detail": {
+        "texts": [
+          "拼写 I recieve your letter.拼写错误：recieve 应为 receive忽略",
+          "时态 He go to school yesterday.时态错误：go 应为 went（一般过去时）忽略"
+        ]
+      }
+    },
+    {
+      "name": "spelling css class",
+      "ok": true,
+      "detail": {
+        "tags": [
+          "draft-tag spelling",
+          "draft-tag tense"
+        ]
+      }
+    },
+    {
+      "name": "tense css class",
+      "ok": true,
+      "detail": {
+        "tags": [
+          "draft-tag spelling",
+          "draft-tag tense"
+        ]
+      }
+    },
+    {
+      "name": "body not rewritten",
+      "ok": true,
+      "detail": {
+        "body": "I recieve your letter. He go to school yesterday."
+      }
+    },
+    {
+      "name": "no apply/replace button",
+      "ok": true,
+      "detail": {
+        "hasApply": false
+      }
+    },
+    {
+      "name": "no renderer page errors",
+      "ok": true,
+      "detail": {
+        "errors": []
+      }
+    }
+  ],
+  "errors": []
+}

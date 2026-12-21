@@ -11,6 +11,7 @@ const { fileURLToPath, pathToFileURL } = require("node:url");
 const { defaultPaper } = require("./paper.cjs");
 const { systemPowerShell } = require("./windows-powershell.cjs");
 const { MAX_DOCUMENT_BYTES, MAX_HTML_BYTES, tooLarge, readRegular, stageWord, pdfName, cachedPdf, rememberPdf } = require("./document-files.cjs");
+const { isZh } = require("./locale.cjs");
 
 const WORD_FILE = /\.docx?$/i;
 const CONVERT_TIMEOUT_MS = 120_000;
@@ -106,7 +107,7 @@ function runWorker(script, serviceName, data) {
     const timer = setTimeout(() => stop(new Error("timed out")), CONVERT_TIMEOUT_MS);
     const watch = setInterval(() => {
       const memory = app.getAppMetrics().find((metric) => metric.pid === worker.pid)?.memory.workingSetSize ?? 0; // KB
-      if (memory * 1024 > WORKER_MEMORY_LIMIT) stop(Object.assign(new Error("ran out of memory"), { userMessage: "It's too large to convert." }));
+      if (memory * 1024 > WORKER_MEMORY_LIMIT) stop(Object.assign(new Error("ran out of memory"), { userMessage: isZh() ? "文件过大，无法转换。" : "It's too large to convert." }));
     }, 250);
     worker.once("message", (result) => stop(result.error ? Object.assign(new Error(result.error), { userMessage: result.userMessage }) : null, result));
     worker.once("exit", (code) => stop(new Error(`stopped (exit code ${code})`)));
@@ -166,7 +167,7 @@ async function builtIn(source, dir, title) {
     if (Buffer.byteLength(html) > MAX_HTML_BYTES) throw tooLarge(MAX_HTML_BYTES);
     await fs.promises.writeFile(htmlFile, html);
   } else {
-    throw Object.assign(new Error("no converter"), { userMessage: "Converting .doc files needs Microsoft Word or LibreOffice. Install either one, or save the document as .docx." });
+    throw Object.assign(new Error("no converter"), { userMessage: isZh() ? "转换 .doc 文件需要 Microsoft Word 或 LibreOffice。请安装其中之一，或将文档另存为 .docx。" : "Converting .doc files needs Microsoft Word or LibreOffice. Install either one, or save the document as .docx." });
   }
   return printHtml(htmlFile);
 }
@@ -197,7 +198,7 @@ async function convertStaged(source, dir, title, log) {
     try { return await builtIn(source, dir, title); }
     catch (error) { fail("Folio", error); }
   }
-  throw Object.assign(new Error(failures.join("\n")), { userMessage: "The document may be damaged or protected with a password." });
+  throw Object.assign(new Error(failures.join("\n")), { userMessage: isZh() ? "文档可能已损坏或受密码保护。" : "The document may be damaged or protected with a password." });
 }
 
 async function convertDocument(file, log) {

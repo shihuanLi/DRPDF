@@ -74,7 +74,7 @@ import { finishTextOnClickAway } from "./textEditing";
 import { drawShapes, type Shape } from "./shapes";
 import { enableWheelPaging } from "./wheelPaging";
 import { LinkHistory, type HistoryState } from "./linkHistory";
-import { useT } from "./i18n";
+import { getLocale, useT } from "./i18n";
 
 type Tool = "select" | "highlight" | "underline" | "ink" | "freetext" | "eraser";
 
@@ -183,6 +183,9 @@ function saveBlob(blob: Blob, name: string) {
 }
 
 export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs; tabKey: number; upgradeNotes: Release[] }) {
+  // Mirror the saved UI language to the main process on every mount (covers
+  // both the reader-frame and the main-window entry paths).
+  useEffect(() => { window.folioDesktop?.setLocale?.(getLocale()); }, []);
   const headerRef = useRef<HTMLElement>(null);
   const active = useSyncExternalStore(tabs.subscribe, () => tabs.active === tabKey);
   const multipleTabs = useSyncExternalStore(tabs.subscribe, () => tabs.all.length > 1);
@@ -871,18 +874,18 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       nextSelection.current = null;
       setPinned(null);
       setTool(next); setContentEditing(editContent); return true;
-    } catch { flash("Annotations aren’t supported for this document"); return false; }
+    } catch { flash(tr("Annotations aren’t supported for this document")); return false; }
   };
   const leaveEditMode = () => chooseTool("select");
   const startSigning = async () => { if (await chooseTool("select")) setSigning({ page }); };
   const dismissSignatureSuggestion = () => setDismissedSignaturePages(pages => pages.includes(page) ? pages : [...pages, page]);
   const addSignature = async (pageNumber: number, image: SignatureImage, rect: number[], rememberAs?: string) => {
-    if (!doc || docRef.current !== doc || !active) throw new Error("The document changed. Open Sign again.");
-    if (placingSignature.current) throw new Error("Another signature is being placed.");
+    if (!doc || docRef.current !== doc || !active) throw new Error(tr("The document changed. Open Sign again."));
+    if (placingSignature.current) throw new Error(tr("Another signature is being placed."));
     placingSignature.current = true;
     setPendingStamp({ pdf: doc.pdf, index: pageNumber - 1, previous: stampRects(pageNumber - 1) });
     try {
-      if (!(await chooseTool("select")) || docRef.current !== doc) throw new Error("The document changed. Open Sign again.");
+      if (!(await chooseTool("select")) || docRef.current !== doc) throw new Error(tr("The document changed. Open Sign again."));
       await placeSignature(viewerRef.current!, doc.pdf, pageNumber, image, rect, !!signing);
     } finally {
       placingSignature.current = false;
@@ -892,9 +895,9 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     markDirty();
     if (rememberAs !== undefined) {
       try { rememberSignature(image, rememberAs); }
-      catch { flash("Signature added to the page, but couldn't be remembered on this device."); return; }
+      catch { flash(tr("Signature added to the page, but couldn't be remembered on this device.")); return; }
     }
-    flash(keys("Signature added. Ctrl+Z to undo; Save copy to export."));
+    flash(keys(tr("Signature added. Ctrl+Z to undo; Save copy to export.")));
   };
   const insertImage = useCallback(async (file: File) => {
     const editor = contentRef.current, owner = docRef.current, viewer = viewerRef.current;
@@ -921,14 +924,14 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         setImageDraft(draft);
       }
     } catch (err) {
-      if (request === imageLoad.current && docRef.current === owner) flash(err instanceof Error ? err.message : "Couldn't insert this image.");
+      if (request === imageLoad.current && docRef.current === owner) flash(err instanceof Error ? err.message : tr("Couldn't insert this image."));
     }
   }, [flash]);
 
   useEffect(() => {
     if (!doc || tool !== "ink" || drawTool === "Pen") return;
     return drawShapes(containerRef.current!, viewerRef.current!, drawTool, colors.ink!, (page, data) => {
-      void markupRef.current!.addShape(page, drawTool, data).catch(() => flash("Couldn't add the shape"));
+      void markupRef.current!.addShape(page, drawTool, data).catch(() => flash(tr("Couldn't add the shape")));
     });
   }, [doc, tool, drawTool, colors.ink, scale, rotation, flash]);
 
@@ -976,7 +979,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     const id = await markupRef.current!.highlightSelection(hex);
     if (owner !== docRef.current) return;
     if (!id) {
-      flash("Couldn't highlight that selection");
+      flash(tr("Couldn't highlight that selection"));
       return;
     }
     if (note) markupRef.current!.setNote(id, note);
@@ -995,7 +998,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     const owner = docRef.current;
     const id = await markupRef.current!.underlineSelection(hex);
     if (owner !== docRef.current) return;
-    if (!id) { flash("Couldn't underline that selection"); return; }
+    if (!id) { flash(tr("Couldn't underline that selection")); return; }
     if (note) markupRef.current!.setNote(id, note);
   };
 
@@ -1373,10 +1376,10 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     try {
       const copy = await currentBytes(source, pages.map(page => ({ page })));
       if (docRef.current !== source) return;
-      if (!copy) { flash("Another export is in progress. Try again in a moment."); return; }
+      if (!copy) { flash(tr("Another export is in progress. Try again in a moment.")); return; }
       saveBlob(pdfBlob(copy.bytes), source.name.replace(/\.pdf$/i, "") + " (selected pages).pdf");
     } catch {
-      if (docRef.current === source) flash("Couldn't export the selected pages.");
+      if (docRef.current === source) flash(tr("Couldn't export the selected pages."));
     }
   };
 
@@ -1389,13 +1392,13 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       controller.sync();
       if (format === "markdown") {
         const ok = await copyText(notesMarkdown(doc.name, controller.state));
-        if (docRef.current === doc) flash(ok ? "Markdown copied" : "Copy failed");
+        if (docRef.current === doc) flash(ok ? tr("Markdown copied") : tr("Copy failed"));
       } else {
         const json = await notesJson(doc, controller.state);
         if (docRef.current === doc) saveBlob(new Blob([json], { type: "application/json" }), doc.name.replace(/\.pdf$/i, "") + ".notes.json");
       }
     } catch {
-      if (docRef.current === doc) flash("Couldn't export notes");
+      if (docRef.current === doc) flash(tr("Couldn't export notes"));
     }
   };
 
@@ -1484,9 +1487,9 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
           const original = doc.edits?.original ?? pdfBlob(await doc.pdf.getData());
           await saveVersion({ id: doc.sourceId ?? doc.id, name: doc.name, data: original },
             { id: await contentKey(withText.bytes), name, data: blob }, changes);
-        } catch { historyMessage = "Copy exported. Couldn’t save its version history on this device."; }
+        } catch { historyMessage = tr("Copy exported. Couldn’t save its version history on this device."); }
       } else if (changes.length) {
-        historyMessage = "Copy exported. History is available for unencrypted PDFs up to 50 MB.";
+        historyMessage = tr("Copy exported. History is available for unencrypted PDFs up to 50 MB.");
       }
       if (docRef.current !== doc) return;
       setError(null);
@@ -1494,7 +1497,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         await openBytes(name, withText.bytes, undefined, beginOpen(), organizedPage(pageRef.current), undefined, doc, organized);
       } else if (organized) {
         setPageDraft(draft => draft?.pages === organized ? { ...draft, copy: withText.bytes } : draft);
-        flash(withText.problem ? savedMessage({ markup: copy.annotated, ...withText }) : "Downloading organized copy", withText.problem ? 6000 : undefined);
+        flash(withText.problem ? savedMessage({ markup: copy.annotated, ...withText }) : tr("Downloading organized copy"), withText.problem ? 6000 : undefined);
       } else {
         flash(savedMessage({ markup: copy.annotated, ...withText }), withText.problem ? 6000 : undefined);
       }
@@ -1506,7 +1509,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     } catch {
       if (docRef.current === doc) {
         if (dirty) setDirty(true);
-        setError("Couldn't save a copy of this document.");
+        setError(tr("Couldn't save a copy of this document."));
       }
     } finally { savingCopy.current = false; }
   };
@@ -1525,7 +1528,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       if (docRef.current !== source) { void snapshot.loadingTask.destroy(); return; }
       setPrintCopy({ pdf: snapshot, bytes: copy.bytes, page: organizedPage(page), name: source.name });
     } catch {
-      if (docRef.current === doc) setError("Couldn't print this document.");
+      if (docRef.current === doc) setError(tr("Couldn't print this document."));
     } finally {
       preparingPrint.current = false;
     }
@@ -1543,7 +1546,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
           frame.contentWindow?.print();
         } catch {
           // The desktop shell denies blob: pop-ups, so a saved copy is the working fallback there.
-          if (window.folioDesktop) { saveBytes(bytes); flash("Couldn't print — saved a copy instead"); }
+          if (window.folioDesktop) { saveBytes(bytes); flash(tr("Couldn't print — saved a copy instead")); }
           else window.open(url, "_blank");
         }
       }, 250);
@@ -1979,26 +1982,26 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
             items={[
               ...(doc
                 ? ([
-                    ...(navigation.back ? [{ kind: "action", icon: "chevronLeft", label: "Back", shortcut: keys("Alt+←"), onSelect: () => navigationRef.current?.back() }] : []),
-                    ...(navigation.forward ? [{ kind: "action", icon: "chevronRight", label: "Forward", shortcut: keys("Alt+→"), onSelect: () => navigationRef.current?.forward() }] : []),
+                    ...(navigation.back ? [{ kind: "action", icon: "chevronLeft", label: tr("Back"), shortcut: keys("Alt+←"), onSelect: () => navigationRef.current?.back() }] : []),
+                    ...(navigation.forward ? [{ kind: "action", icon: "chevronRight", label: tr("Forward"), shortcut: keys("Alt+→"), onSelect: () => navigationRef.current?.forward() }] : []),
                     ...(navigation.back || navigation.forward ? [{ kind: "divider" }] : []),
-                    { kind: "action", icon: "plus", label: "New tab", shortcut: keys("Ctrl T"), onSelect: () => tabs.library() },
-                    { kind: "action", icon: "close", label: "Close document", shortcut: keys("Ctrl W"), onSelect: () => void tabs.close(tabKey) },
+                    { kind: "action", icon: "plus", label: tr("New tab"), shortcut: keys("Ctrl T"), onSelect: () => tabs.library() },
+                    { kind: "action", icon: "close", label: tr("Close document"), shortcut: keys("Ctrl W"), onSelect: () => void tabs.close(tabKey) },
                     { kind: "divider" },
-                    { kind: "action", icon: "download", label: "Save a copy", shortcut: keys("Ctrl S"), onSelect: download },
-                    { kind: "action", icon: "history", label: "Version history", onSelect: () => { setAiOpen(false); setHistoryOpen(true); } },
-                    { kind: "action", icon: "print", label: "Print", shortcut: keys("Ctrl P"), onSelect: print },
-                    { kind: "action", icon: "info", label: "Document info", onSelect: () => setDialog("info") },
-                    { kind: "action", icon: "search", label: "Recognize text", onSelect: () => pageOcrRef.current?.retry() },
+                    { kind: "action", icon: "download", label: tr("Save a copy"), shortcut: keys("Ctrl S"), onSelect: download },
+                    { kind: "action", icon: "history", label: tr("Version history"), onSelect: () => { setAiOpen(false); setHistoryOpen(true); } },
+                    { kind: "action", icon: "print", label: tr("Print"), shortcut: keys("Ctrl P"), onSelect: print },
+                    { kind: "action", icon: "info", label: tr("Document info"), onSelect: () => setDialog("info") },
+                    { kind: "action", icon: "search", label: tr("Recognize text"), onSelect: () => pageOcrRef.current?.retry() },
                     { kind: "divider" },
-                    { kind: "toggle", icon: "moon", label: "PDF dark mode", checked: night, onSelect: () => setNightTo(!night) },
-                    { kind: "action", icon: "expand", label: "Focus mode", shortcut: "F", onSelect: toggleFocus },
+                    { kind: "toggle", icon: "moon", label: tr("PDF dark mode"), checked: night, onSelect: () => setNightTo(!night) },
+                    { kind: "action", icon: "expand", label: tr("Focus mode"), shortcut: "F", onSelect: toggleFocus },
                   ] as MoreItem[])
                 : []),
-              ...(doc ? [] : ([{ kind: "action", icon: "edit", label: "Draft Studio", onSelect: () => setView("drafts") }] as MoreItem[])),
-              { kind: "action", icon: "settings", label: "Settings", shortcut: keys("Ctrl ,"), onSelect: () => setDialog("settings") },
-              { kind: "action", icon: "keyboard", label: "Keyboard shortcuts", shortcut: "?", onSelect: () => setDialog("shortcuts") },
-              { kind: "action", icon: "info", label: "About Folio", onSelect: () => setDialog("about") },
+              ...(doc ? [] : ([{ kind: "action", icon: "edit", label: tr("Draft Studio"), onSelect: () => setView("drafts") }] as MoreItem[])),
+              { kind: "action", icon: "settings", label: tr("Settings"), shortcut: keys("Ctrl ,"), onSelect: () => setDialog("settings") },
+              { kind: "action", icon: "keyboard", label: tr("Keyboard shortcuts"), shortcut: "?", onSelect: () => setDialog("shortcuts") },
+              { kind: "action", icon: "info", label: tr("About Folio"), onSelect: () => setDialog("about") },
             ]}
           />
         </div>
@@ -2131,22 +2134,22 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
           )}
 
           {doc && !contentEditing && PALETTE[tool] && (
-            <div className="color-pill" role="toolbar" aria-label="Annotation options">
+            <div className="color-pill" role="toolbar" aria-label={tr("Annotation options")}>
               {tool === "ink" && (
-                <select className="draw-tool" aria-label="Drawing tool" value={drawTool}
+                <select className="draw-tool" aria-label={tr("Drawing tool")} value={drawTool}
                   onChange={e => setDrawTool(e.target.value as typeof drawTool)}>
-                  {["Pen", "Rectangle", "Oval", "Arrow"].map(name => <option key={name}>{name}</option>)}
+                  {["Pen", "Rectangle", "Oval", "Arrow"].map(name => <option key={name}>{tr(name)}</option>)}
                 </select>
               )}
               {tool === "ink" && drawTool === "Pen" && (
-                <select className="draw-tool" aria-label="Pen width" title="Pen width" defaultValue={markupRef.current?.penWidth ?? 1}
+                <select className="draw-tool" aria-label={tr("Pen width")} title={tr("Pen width")} defaultValue={markupRef.current?.penWidth ?? 1}
                   onChange={e => markupRef.current?.setPenWidth(Number(e.target.value))}>
-                  <option value={1}>Thin</option>
-                  <option value={3}>Medium</option>
-                  <option value={6}>Thick</option>
+                  <option value={1}>{tr("Thin")}</option>
+                  <option value={3}>{tr("Medium")}</option>
+                  <option value={6}>{tr("Thick")}</option>
                 </select>
               )}
-              <div className="color-options" role="radiogroup" aria-label="Color">
+              <div className="color-options" role="radiogroup" aria-label={tr("Color")}>
                 {PALETTE[tool]!.map((c) => (
                   <button
                     key={c.hex}
@@ -2160,16 +2163,16 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
                 ))}
               </div>
               <span className="divider" />
-              <button className="pill-btn" onClick={() => busRef.current!.dispatch("editingaction", { source: null, name: "undo" })} title={keys("Undo (Ctrl+Z)")}>
+              <button className="pill-btn" onClick={() => busRef.current!.dispatch("editingaction", { source: null, name: "undo" })} title={keys(tr("Undo (Ctrl+Z)"))}>
                 <Icon name="undo" size={16} />
               </button>
-              <button className="pill-done" onClick={() => chooseTool("select")}>Done</button>
+              <button className="pill-done" onClick={() => chooseTool("select")}>{tr("Done")}</button>
             </div>
           )}
 
           {doc && (
-            <div className="pill" role="toolbar" aria-label="Navigation">
-              <button className="pill-btn" onClick={() => goTo(page - 1)} disabled={page <= 1} title="Previous page">
+            <div className="pill" role="toolbar" aria-label={tr("Navigation")}>
+              <button className="pill-btn" onClick={() => goTo(page - 1)} disabled={page <= 1} title={tr("Previous page")}>
                 <Icon name="chevronUp" size={17} />
               </button>
               <form
@@ -2188,11 +2191,11 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
                   onFocus={(e) => e.target.select()}
                   onBlur={() => setPageInput(String(pageRef.current))}
                   style={{ width: `calc(${Math.max(2, String(numPages).length)}ch + 22px)` }}
-                  aria-label="Page number"
+                  aria-label={tr("Page number")}
                 />
-                <span className="page-total">of {numPages}</span>
+                <span className="page-total">{tr("of")} {numPages}</span>
               </form>
-              <button className="pill-btn" onClick={() => goTo(page + 1)} disabled={page >= numPages} title="Next page">
+              <button className="pill-btn" onClick={() => goTo(page + 1)} disabled={page >= numPages} title={tr("Next page")}>
                 <Icon name="chevronDown" size={17} />
               </button>
               <span className="divider" />
@@ -2305,8 +2308,8 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
           )}
 
           {focus && (
-            <button className="exit-focus" onClick={toggleFocus} title="Exit focus mode">
-              <kbd>Esc</kbd> to exit focus mode
+            <button className="exit-focus" onClick={toggleFocus} title={tr("Exit focus mode")}>
+              <kbd>Esc</kbd>{tr(" to exit focus mode")}
             </button>
           )}
         </main>
@@ -2345,7 +2348,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         <div className="drop-overlay">
           <div className="drop-card">
             <Icon name="upload" size={30} />
-            <p>Drop a PDF or link to open</p>
+            <p>{tr("Drop a PDF or link to open")}</p>
           </div>
         </div>
       )}
@@ -2370,12 +2373,12 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         scanLanguages={scanLanguages} onScanLanguages={next => {
           setScanLanguages(next);
           try { localStorage.setItem("folio:scan-language", next.join("+")); }
-          catch { flash("Scan languages changed, but couldn't save the preference."); }
+          catch { flash(tr("Scan languages changed, but couldn't save the preference.")); }
         }}
         wheelPaging={wheelPaging} onWheelPaging={(next) => {
           setWheelPaging(next);
           try { localStorage.setItem("folio:wheel-paging", next ? "1" : "0"); }
-          catch { flash("Page scrolling changed, but couldn't save the preference."); }
+          catch { flash(tr("Page scrolling changed, but couldn't save the preference.")); }
         }}
         onOpenChangelog={() => setDialog("changelog")}
         onBackup={backupAll}

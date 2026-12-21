@@ -57,6 +57,8 @@ contextBridge.exposeInMainWorld("folioDesktop", {
   },
   cancelFetchPdf: (id) => ipcRenderer.invoke("folio:cancel-fetch-pdf", id),
   getAppInfo: () => ipcRenderer.invoke("folio:app-info"),
+  /** Mirror the renderer UI language into the main process for native dialog text. */
+  setLocale: (locale) => ipcRenderer.send("folio:set-locale", locale),
   openInstallation: () => ipcRenderer.invoke("folio:open-installation"),
   setTheme: (theme) => ipcRenderer.send("folio:theme", theme),
   installUpdate: () => ipcRenderer.send("folio:install-update"),

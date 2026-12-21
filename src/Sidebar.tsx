@@ -121,7 +121,7 @@ export function Sidebar({ pdf, page, rotation, onSelectPage, onSelectDest, draft
   };
 
   return <>
-    <input hidden ref={fileInput} type="file" multiple aria-label="PDF to insert" accept="application/pdf,.pdf" onChange={event => {
+    <input hidden ref={fileInput} type="file" multiple aria-label={t("PDF to insert")} accept="application/pdf,.pdf" onChange={event => {
       const files = Array.from(event.currentTarget.files ?? []);
       event.currentTarget.value = "";
       void insertFiles(files, insertionIndex.current);
@@ -267,6 +267,7 @@ function PageOrganizer({ pdf, page, rotation, onSelect, draft, onDraft, onSave, 
   onChooseFile: (index: number) => void;
   onInsert: (files: File[], index: number) => Promise<void>;
 }) {
+  const t = useT();
   const ref = useRef<HTMLElement>(null);
   const [picked, setPicked] = useState(() => new Set(initialPick ?? [String(page)]));
   const [anchor, setAnchor] = useState<string | null>(() => initialPick?.at(-1) ?? String(page));
@@ -366,7 +367,7 @@ function PageOrganizer({ pdf, page, rotation, onSelect, draft, onDraft, onSave, 
   }, []);
 
   return (
-    <aside ref={ref} className="sidebar sidebar-organizer" aria-label="Organize pages"
+    <aside ref={ref} className="sidebar sidebar-organizer" aria-label={t("Organize pages")}
       onDragOver={event => { if (event.dataTransfer.types.includes("Files")) event.preventDefault(); }}
       onDrop={event => {
         if (!event.dataTransfer.files.length) return;
@@ -374,47 +375,47 @@ function PageOrganizer({ pdf, page, rotation, onSelect, draft, onDraft, onSave, 
         if (!saving && insertAllowed) void onInsert(Array.from(event.dataTransfer.files), insertion);
       }}>
       <div className="organize-head">
-        <strong>Organize pages</strong>
-        <p>Drag a page to move it. {keys("Ctrl")}-click or Shift-click to select several pages. Save the result as a new PDF.</p>
-        <div className="organize-tools" role="toolbar" aria-label="Page tools">
-          <button className="pill-btn" disabled={saving || !selected.length} title="Rotate left" aria-label="Rotate left"
+        <strong>{t("Organize pages")}</strong>
+        <p>{t("Drag a page to move it.")} {keys("Ctrl")}{t("-click or Shift-click to select several pages.")} {t("Save the result as a new PDF.")}</p>
+        <div className="organize-tools" role="toolbar" aria-label={t("Page tools")}>
+          <button className="pill-btn" disabled={saving || !selected.length} title={t("Rotate left")} aria-label={t("Rotate left")}
             onClick={() => change(rotatePages(draft.pages, new Set(selected), -90))}><Icon name="rotateLeft" size={16} /></button>
-          <button className="pill-btn" disabled={saving || !selected.length} title="Rotate right" aria-label="Rotate right"
+          <button className="pill-btn" disabled={saving || !selected.length} title={t("Rotate right")} aria-label={t("Rotate right")}
             onClick={() => change(rotatePages(draft.pages, new Set(selected), 90))}><Icon name="rotate" size={16} /></button>
           <button className="pill-btn" onClick={remove} disabled={!canDelete}
-            aria-label={selected.length > 1 ? `Delete ${selected.length} pages` : "Delete page"} title="Delete (Delete)">
+            aria-label={selected.length > 1 ? `${t("Delete")} ${selected.length} ${t("pages")}` : t("Delete page")} title={`${t("Delete")} (Delete)`}>
             <Icon name="trash" size={16} />
           </button>
           <span className="organize-tools-gap" />
           <button className="pill-btn" onClick={() => step(true)} disabled={saving || !draft.undo.length}
-            aria-label="Undo" title={keys("Undo (Ctrl+Z)")}>
+            aria-label={t("Undo")} title={keys(`${t("Undo")} (Ctrl+Z)`)}>
             <Icon name="undo" size={16} />
           </button>
           <button className="pill-btn" onClick={() => step(false)} disabled={saving || !draft.redo.length}
-            aria-label="Redo" title={keys("Redo (Ctrl+Shift+Z)")}>
+            aria-label={t("Redo")} title={keys(`${t("Redo")} (Ctrl+Shift+Z)`)}>
             <Icon name="redo" size={16} />
           </button>
         </div>
         <div className="organize-insert">
           <button className="link small" disabled={!insertAllowed || saving} onClick={() => onChooseFile(insertion)}>
-            {importing ? "Inserting…" : "Insert PDF…"}
+            {importing ? t("Inserting…") : t("Insert PDF…")}
           </button>
-          <select aria-label="Insert pages at" value={placement} disabled={!insertAllowed || saving}
+          <select aria-label={t("Insert pages at")} value={placement} disabled={!insertAllowed || saving}
             onChange={event => setPlacement(event.target.value)}>
-            <option value="after">After selected page</option><option value="before">Before selected page</option>
-            <option value="start">Start of document</option><option value="end">End of document</option>
+            <option value="after">{t("After selected page")}</option><option value="before">{t("Before selected page")}</option>
+            <option value="start">{t("Start of document")}</option><option value="end">{t("End of document")}</option>
           </select>
         </div>
-        {!insertAllowed && <p>Inserting pages requires an unencrypted PDF.</p>}
+        {!insertAllowed && <p>{t("Inserting pages requires an unencrypted PDF.")}</p>}
         {importError && <p role="alert">{importError}</p>}
         {active && <form className="page-field" onSubmit={e => {
           e.preventDefault();
           move(active.key, (e.currentTarget.elements.namedItem("position") as HTMLInputElement).valueAsNumber);
         }}>
-          <label htmlFor="page-position">Move page {active.page} to</label>
+          <label htmlFor="page-position">{t("Move page")} {active.page} {t("to")}</label>
           <input key={`${active.key}-${position}`} id="page-position" name="position" type="number" required
             min={1} max={rows.length} defaultValue={position} disabled={saving} />
-          <button className="link small" disabled={saving}>Move</button>
+          <button className="link small" disabled={saving}>{t("Move")}</button>
         </form>}
       </div>
       <div className="sidebar-scroll">
@@ -422,11 +423,11 @@ function PageOrganizer({ pdf, page, rotation, onSelect, draft, onDraft, onSave, 
           rows={rows} activeKey={activeKey} picks={{ selected: picked, onPick: pick }} onMove={saving ? undefined : move} />
       </div>
       <div className="organize-actions">
-        <button className="btn ghost" onClick={() => onDraft(null)} disabled={saving}>{onOpenCopy ? "Done" : "Cancel"}</button>
-        <button className="btn primary" onClick={save} disabled={!changed || saving}>{saving ? "Saving…" : "Save organized copy"}</button>
+        <button className="btn ghost" onClick={() => onDraft(null)} disabled={saving}>{onOpenCopy ? t("Done") : t("Cancel")}</button>
+        <button className="btn primary" onClick={save} disabled={!changed || saving}>{saving ? t("Saving…") : t("Save organized copy")}</button>
       </div>
       {onOpenCopy && <div className="organize-actions"><button className="link small" onClick={onOpenCopy}>
-        <Icon name="book" size={14} /> Open organized copy
+        <Icon name="book" size={14} /> {t("Open organized copy")}
       </button></div>}
     </aside>
   );
@@ -437,6 +438,7 @@ type PageMenuTarget = { x: number; y: number; thumbnail: HTMLButtonElement };
 function PageMenu({ target, count, all, insertAllowed, onExport, onOrganize, onClose }: {
   target: PageMenuTarget; count: number; all: boolean; insertAllowed: boolean; onExport: () => void; onOrganize: (action: PageAction) => void; onClose: () => void;
 }) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const el = ref.current!;
@@ -460,7 +462,7 @@ function PageMenu({ target, count, all, insertAllowed, onExport, onOrganize, onC
   const dismiss = () => { onClose(); target.thumbnail.focus({ preventScroll: true }); };
   const run = (action: () => void) => () => { dismiss(); action(); };
   return createPortal(
-    <div ref={ref} className="menu page-export-menu" role="menu" aria-label="Page actions" onKeyDown={e => {
+    <div ref={ref} className="menu page-export-menu" role="menu" aria-label={t("Page actions")} onKeyDown={e => {
       if (e.key === "Escape" || e.key === "Tab") { e.stopPropagation(); dismiss(); }
       if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
       e.preventDefault();
@@ -468,16 +470,16 @@ function PageMenu({ target, count, all, insertAllowed, onExport, onOrganize, onC
       const at = items.indexOf(document.activeElement as HTMLButtonElement);
       items[(at + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length]?.focus();
     }}>
-      <button role="menuitem" disabled={!insertAllowed} onClick={run(() => onOrganize("insert"))}><Icon name="plus" size={16} />Insert PDF after selection…</button>
-      <button role="menuitem" onClick={run(() => onOrganize("left"))}><Icon name="rotateLeft" size={16} />Rotate left</button>
-      <button role="menuitem" onClick={run(() => onOrganize("right"))}><Icon name="rotate" size={16} />Rotate right</button>
+      <button role="menuitem" disabled={!insertAllowed} onClick={run(() => onOrganize("insert"))}><Icon name="plus" size={16} />{t("Insert PDF after selection…")}</button>
+      <button role="menuitem" onClick={run(() => onOrganize("left"))}><Icon name="rotateLeft" size={16} />{t("Rotate left")}</button>
+      <button role="menuitem" onClick={run(() => onOrganize("right"))}><Icon name="rotate" size={16} />{t("Rotate right")}</button>
       <button role="menuitem" onClick={run(() => onOrganize("delete"))} disabled={all}
-        title={all ? "A PDF needs at least one page." : undefined}>
-        <Icon name="trash" size={16} />{count === 1 ? "Delete page" : `Delete ${count} pages`}
+        title={all ? t("A PDF needs at least one page.") : undefined}>
+        <Icon name="trash" size={16} />{count === 1 ? t("Delete page") : `${t("Delete")} ${count} ${t("pages")}`}
       </button>
       <hr />
       <button role="menuitem" onClick={run(onExport)}>
-        <Icon name="download" size={16} />{count === 1 ? "Export this page…" : `Export ${count} selected pages…`}
+        <Icon name="download" size={16} />{count === 1 ? t("Export this page…") : `${t("Export")} ${count} ${t("selected pages…")}`}
       </button>
     </div>, document.body);
 }
@@ -497,6 +499,7 @@ function Thumbnails({ pdf, page, rotation, onSelect, rows, activeKey, picks, onM
   onToggleBookmark?: Props["onToggleBookmark"];
   bookmarkedOnly?: boolean;
 }) {
+  const t = useT();
   const listRef = useRef<HTMLDivElement>(null);
   const dragType = `application/x-folio-page-${pdf.loadingTask.docId.toLowerCase()}`;
   const [dropTarget, setDropTarget] = useState<string | null>(null);
@@ -712,7 +715,7 @@ function Thumbnails({ pdf, page, rotation, onSelect, rows, activeKey, picks, onM
       onDragEnd={() => setDropTarget(null)}>
       {count === 0 && <div className="empty-outline" role="status">
         <Icon name="bookmark" size={22} />
-        <p>No bookmarked pages yet.</p>
+        <p>{t("No bookmarked pages yet.")}</p>
       </div>}
       <div aria-hidden="true" style={{ height: layout.tops[Math.min(range.start, count)], flexShrink: 0 }} />
       {Array.from({ length: Math.max(0, end - range.start) }, (_, i) => {
@@ -766,6 +769,7 @@ const Thumb = memo(function Thumb({
   bookmarked?: boolean;
   onToggleBookmark?: Props["onToggleBookmark"];
 }) {
+  const t = useT();
   const id = useId();
   const ref = useRef<HTMLButtonElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -799,12 +803,12 @@ const Thumb = memo(function Thumb({
         className={`thumb ${(showSelection ? selected : active) ? "on" : ""} ${dropTarget ? "drop-target" : ""}`}
         onClick={e => onSelect(rowKey, e)} aria-current={active ? "page" : undefined} aria-pressed={selected}
         aria-haspopup={selected !== undefined && !position ? "menu" : undefined}
-        aria-label={position ? `Page ${n}${sourceName ? " from " + sourceName : ""}, position ${position}` : `Page ${n}`}>
+        aria-label={position ? `${t("Page")} ${n}${sourceName ? ` ${t("from")} ${sourceName}` : ""}, ${t("position")} ${position}` : `${t("Page")} ${n}`}>
         <span className="thumb-frame" style={{ width: size.width, height: size.height, flexShrink: 0 }}>
           <canvas ref={canvasRef} style={{ opacity: ready ? 1 : 0 }} />
           {showSelection && selected && <span className="thumb-check"><Icon name="check" size={13} /></span>}
         </span>
-        {position && <span className="thumb-num">{position} · Page {n}{sourceName && ` · ${sourceName}`}</span>}
+        {position && <span className="thumb-num">{position} · {t("Page")} {n}{sourceName && ` · ${sourceName}`}</span>}
       </button>
       {onToggleBookmark && <div className="thumb-caption">
         <label className="thumb-num" htmlFor={id} onClick={e => {
@@ -813,8 +817,8 @@ const Thumb = memo(function Thumb({
           }
         }}>{n}</label>
         <button type="button" className="thumb-bookmark" disabled={bookmarked === undefined}
-          aria-label={`Bookmark page ${n}`} aria-pressed={bookmarked ?? false}
-          title={bookmarked ? `Remove bookmark from page ${n}` : `Bookmark page ${n}`} onClick={() => onToggleBookmark(n)}>
+          aria-label={`${t("Bookmark page")} ${n}`} aria-pressed={bookmarked ?? false}
+          title={bookmarked ? `${t("Remove bookmark from page")} ${n}` : `${t("Bookmark page")} ${n}`} onClick={() => onToggleBookmark(n)}>
           <Icon name="bookmark" size={15} />
         </button>
       </div>}

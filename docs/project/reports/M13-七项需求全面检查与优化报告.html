@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>M13 七项需求全面检查与优化报告</title>
+<style>
+  :root { --ink:#1f2937; --muted:#5b6573; --line:#d9dee6; --bg:#f7f9fc; --panel:#fff; --accent:#c62828; --ok:#137333; --warn:#b06000; }
+  * { box-sizing:border-box; }
+  body { margin:0; padding:32px 20px 64px; background:var(--bg); color:var(--ink); font:14px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif; }
+  main { max-width:1180px; margin:0 auto; }
+  header,section { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:24px 28px; box-shadow:0 2px 12px rgba(31,41,55,.05); }
+  header { margin-bottom:22px; }
+  h1 { margin:0 0 8px; font-size:26px; }
+  h2 { margin:0 0 14px; font-size:18px; border-left:4px solid var(--accent); padding-left:10px; }
+  h3 { margin:18px 0 8px; font-size:15px; color:#174ea6; }
+  .sub { color:var(--muted); margin:0; }
+  .badge { display:inline-block; margin-right:8px; padding:2px 10px; border-radius:999px; font-size:12px; background:#eef4ff; color:#174ea6; }
+  .badge.ok { background:#e9f6ec; color:var(--ok); }
+  .badge.warn { background:#fff4e5; color:var(--warn); }
+  section { margin-top:20px; }
+  table { width:100%; border-collapse:collapse; margin-top:8px; }
+  th,td { border:1px solid var(--line); padding:9px 11px; text-align:left; vertical-align:top; }
+  th { background:#f1f4f8; }
+  td.k { width:150px; background:#fafbfd; }
+  code { background:#eef1f5; border-radius:4px; padding:1px 5px; font-family:"Cascadia Code",Consolas,monospace; font-size:12.5px; }
+  pre { background:#111827; color:#e5e7eb; border-radius:10px; padding:14px 16px; overflow:auto; font-size:12.5px; }
+  .callout { border-left:4px solid var(--ok); background:#f1f8f2; padding:12px 16px; border-radius:8px; }
+  .callout.warn { border-color:var(--warn); background:#fff8ee; }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  figure { margin:0; border:1px solid var(--line); border-radius:10px; padding:8px; }
+  figure img { display:block; width:100%; border-radius:6px; }
+  figcaption { margin-top:6px; color:var(--muted); font-size:12px; }
+  footer { margin-top:26px; color:var(--muted); font-size:12px; text-align:center; }
+  .pill { display:inline-block; padding:1px 8px; border-radius:6px; font-size:12px; font-weight:600; }
+  .pill.done { background:#e9f6ec; color:var(--ok); }
+  .pill.eval { background:#eef4ff; color:#174ea6; }
+  .pill.part { background:#fff4e5; color:var(--warn); }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>M13 七项需求全面检查与优化报告</h1>
+  <p class="sub"><span class="badge ok">17/17 中文化 CDP 回归</span><span class="badge ok">10/10 写作纠错 CDP 回归</span><span class="badge ok">330/330 Vitest</span>2026-12-21 · 按 npm.cmd run app 真实路径验证</p>
+</header>
+
+<section>
+  <h2>一、结论先行（7 项逐条）</h2>
+  <table>
+    <tr><th style="width:38px">#</th><th>诉求</th><th style="width:96px">处理</th><th>结论</th></tr>
+    <tr><td>1</td><td>中文化复查：设置/弹窗仍留英文</td><td><span class="pill done">已修复</span></td><td>设置页、Ask AI 面板、全部弹窗、划词浮层、主进程原生弹窗共 <strong>500+ 处</strong>接入 i18n；新增 <strong>379 条</strong>中文词条；CDP 实测英文残留为 0</td></tr>
+    <tr><td>2</td><td>软件全面检查</td><td><span class="pill done">已检查</span></td><td>构建通过、Vitest 330 例全过、8 个主进程文件语法通过、渲染进程零错误、DICT 零重复</td></tr>
+    <tr><td>3</td><td>看到自己软件的版本号</td><td><span class="pill done">已增强</span></td><td>新增 <code>productInfo.ts</code>，设置/关于/欢迎页三处显示 <code>Folio 1.17.0 · 定制版本 M13 (2026-12-21)</code>；不改基座版本号以保自更新</td></tr>
+    <tr><td>4</td><td>检查软件自我更新能力</td><td><span class="pill eval">评估</span></td><td>代码链路完整（electron-updater 6.8.11 + GitHub feed），但 feed 指向上游 <code>Folio-Future/folio-releases</code>，<strong>本 fork 自身更新实际不可用</strong></td></tr>
+    <tr><td>5</td><td>句子翻译是否只能靠 AI</td><td><span class="pill eval">评估</span></td><td><strong>不是</strong>：有离线 ECDICT 逐词释义，但只是"词级拼接"非整句机翻；要通顺整句译文仍需 AI</td></tr>
+    <tr><td>6</td><td>鼠标划句费劲的改善建议</td><td><span class="pill eval">评估</span></td><td>主因是 pdf.js 文本层按词拆 span + 浮层"按下即隐"闪烁；给出 5 条按性价比排序的建议，未擅自改源码</td></tr>
+    <tr><td>7</td><td>写作拼写/时态错误提醒</td><td><span class="pill done">已实现</span></td><td>扩展 AI 检查 prompt 与 type 枚举，新增 <code>spelling</code>/<code>tense</code> 两类提示，给出正确单词/时态；保持"只提示不改写"</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>二、第 1 项：中文化复查与修复</h2>
+  <div class="callout">
+    审计发现两类遗漏：① 唯一缺失的 i18n key（<code>WordCard.tsx</code> 的 "Generating offline gloss"）；② 约 300+ 处硬编码英文，集中在设置页、Ask AI 面板、全局弹窗、划词浮层、主进程原生弹窗。全部接入 i18n 机制，中文界面下英文残留归零。
+  </div>
+  <h3>改动范围</h3>
+  <table>
+    <tr><th>批次</th><th>文件</th><th>新增 t()/isZh() 包裹</th></tr>
+    <tr><td>设置类</td><td>SettingsDialog / OpenRouterSettings / GeminiSettings / CustomEndpointSettings</td><td>137</td></tr>
+    <tr><td>弹窗与主界面</td><td>Dialogs / AiPanel / Welcome / ChangelogDialog / App</td><td>169</td></tr>
+    <tr><td>次要面板 + 主进程</td><td>Selection / Sidebar / NotesPanel 等 13 个渲染文件 + main/convert/printing/webpage/ai/dictionary 6 个主进程文件</td><td>210（渲染）+ 114（主进程 isZh 三元）</td></tr>
+  </table>
+  <h3>主进程原生弹窗的 locale 同步</h3>
+  <p>渲染进程语言存在 localStorage（主进程无法读取）。新增 <code>electron/locale.cjs</code> 的 <code>isZh()</code>：优先读 <code>&lt;userData&gt;/folio-locale.json</code>，兜底 <code>app.getLocale()</code>。通过新 IPC <code>folio:set-locale</code>，在 <code>setLocale()</code> 与 App/Welcome 挂载时把语言镜像写入该文件，使摄像头授权、未保存更改、打开链接、下载错误等原生弹窗跟随界面语言。</p>
+  <h3>验证证据</h3>
+  <pre>CDP 真实点击 17/17 PASS
+- 切换「简体中文」→ 常规/存储/询问 AI 三个 tab 英文残留 = 0
+- 更新状态文案「此版本不会自动更新」已中文
+- 主进程镜像文件 folio-locale.json = {"locale":"zh"}
+- 渲染进程零错误
+DICT 校验：638 key，零重复，379 条新词条全部到位</pre>
+  <figure><img src="../screenshots/m13/01-settings-zh.png" alt="设置中文界面" /><figcaption>图 1：设置页中文界面（常规 tab），无任何英文句子残留</figcaption></figure>
+</section>
+
+<section>
+  <h2>三、第 2 项：软件全面检查</h2>
+  <table>
+    <tr><th>检查项</th><th>结果</th></tr>
+    <tr><td>Vite + TypeScript 构建</td><td>通过，入口 <code>App-BSeCgyzo.js</code>（本次最终构建）</td></tr>
+    <tr><td>Vitest 单元测试</td><td>27 文件 / 330 例全过（含新增拼写/时态解析用例）</td></tr>
+    <tr><td>主进程语法检查</td><td>locale / main / convert / printing / webpage / ai / dictionary / preload 全部 <code>node -c</code> 通过</td></tr>
+    <tr><td>DICT 完整性</td><td>638 key，零重复，所有 t() 字面量 key 均有词条</td></tr>
+    <tr><td>渲染进程错误</td><td>CDP 实测零 pageerror</td></tr>
+    <tr><td>git 工作树</td><td>改动前干净（HEAD 70fd5c1）；本次改动待提交</td></tr>
+  </table>
+</section>
+
+<section>
+  <h2>四、第 3 项：版本号显示</h2>
+  <div class="callout warn">
+    原状态：桌面版版本号藏在 About 弹窗/首页底部/设置 Updates 行，且显示的是上游基座 <code>1.17.0</code>，用户看不到"自己定制版"的标识。
+  </div>
+  <p>新增 <code>src/productInfo.ts</code>，定义三层版本标识：基座版本（来自 <code>app.getVersion()</code>）、定制里程碑（M13 / 2026-12-21）、产品名（<strong>刻意不品牌化，仍待你拍板</strong>，见产品文档 01）。三处显示统一为 <code>Folio 1.17.0 · 定制版本 M13 (2026-12-21)</code>：设置 → 常规、About 弹窗、欢迎页底部。</p>
+  <p><strong>为何不改 package.json 版本号：</strong>自更新通过 electron-updater 比较版本号，改基座版本会破坏更新逻辑；定制版本用独立标识呈现。</p>
+</section>
+
+<section>
+  <h2>五、第 4 项：自更新能力核查</h2>
+  <div class="callout warn">
+    <strong>结论：代码链路完整且合规，但本 fork 自身的更新实际不可用。</strong>
+  </div>
+  <table>
+    <tr><th>维度</th><th>判定</th></tr>
+    <tr><td>依赖与接入</td><td><code>electron-updater ^6.8.11</code> 已装；<code>main.cjs:237-257</code> 接入 autoUpdater，5 个事件监听齐全，启动 + 每 4 小时轮询</td></tr>
+    <tr><td>更新源</td><td><code>build.publish</code> 指向 GitHub <code>Forward-Future/folio-releases</code>（上游），非本 fork 的私有仓库</td></tr>
+    <tr><td>触发与 UI</td><td><code>folio:check-update</code> / <code>folio:install-update</code> 等 8 个 IPC 通道齐全；设置与首页有检查/下载/重启入口</td></tr>
+    <tr><td>本 fork 能否分发自己的版本</td><td><strong>不能</strong>：发布脚本 <code>release.mjs</code>/<code>release-build.mjs</code> 硬编码上游仓库与 API 校验，fork 的定制提交不会通过更新分发；用户只会收到上游更新</td></tr>
+    <tr><td>安装类型限制</td><td>Windows portable、Linux 包、开发版标记为不支持自更新；未签名 Mac 只提示去下载页</td></tr>
+  </table>
+  <p><strong>若要让本 fork 自更新：</strong>需把 <code>build.publish</code>、<code>RELEASES_PAGE</code>、<code>RELEASES_REPO</code>、<code>SOURCE_REPO</code> 及发布脚本全部改到你的仓库，并为其配置 release feed 与 token。这是一个独立的发布工程，本次未改。</p>
+</section>
+
+<section>
+  <h2>六、第 5 项：句子翻译是否只能靠 AI</h2>
+  <div class="callout">
+    <strong>不是只能靠 AI。</strong>存在完全离线的 ECDICT 逐词释义链路，但它不是整句机翻。
+  </div>
+  <p>划句翻译走两条并行路径：</p>
+  <ul>
+    <li><strong>离线路径（无需 AI）：</strong><code>dictionary.cjs:75-106</code> 按空格切词，逐词查 ECDICT 取第一条释义，用 " / " 拼接。结果形如"我 / 收到 / 你的 / 信"，是<strong>词级对照</strong>，不是通顺中文句子，且例句被截断丢弃。源码注释明确写着 "There is no local neural translator in the bundle"。</li>
+    <li><strong>AI 路径（需配置 provider）：</strong><code>ai.cjs:650-676</code> 的 <code>folio:ai-translate</code> 做整句通顺翻译，叠加在离线结果之上。</li>
+  </ul>
+  <p><strong>判定：</strong>不配置 AI 也能出中文，但只是词级拼接；要"读懂整句"仍需 AI。若无 AI 又想要通顺翻译，可选本地模型（Custom endpoint + Ollama），这是离线神经翻译的现成替代。</p>
+</section>
+
+<section>
+  <h2>七、第 6 项：鼠标划句费劲的改善建议</h2>
+  <div class="callout warn">
+    定性：这是<strong>征询建议</strong>类诉求，本次<strong>未改源码</strong>。以下建议按性价比排序，供你评审后决定是否落地。
+  </div>
+  <h3>成因分析</h3>
+  <table>
+    <tr><th>成因</th><th>判定</th><th>证据</th></tr>
+    <tr><td>pdf.js 文本层按词拆 span，span 间隙小、选区含多余空白</td><td>主因</td><td><code>Selection.tsx:37</code> 与 <code>markup.ts:114</code> 均需 <code>replace(/\s+/g," ")</code> 补救</td></tr>
+    <tr><td>按下鼠标即清空浮层，拖拽中视觉闪隐</td><td>次要</td><td><code>Selection.tsx:54-55</code> 的 pointerdown <code>setInfo(null)</code></td></tr>
+    <tr><td>单击查词 hook 干扰拖拽</td><td>基本不干扰</td><td><code>useWordLookup.ts:92-108</code> 已用 hadSelection 互斥，设计成熟</td></tr>
+    <tr><td>点词/快捷键翻译路径粒度是单词，不能替代划句</td><td>改善点</td><td><code>App.tsx:1096-1116</code> 单击只翻译一个词</td></tr>
+  </table>
+  <h3>改善建议（性价比从高到低）</h3>
+  <ol>
+    <li><strong>扩展文本层命中区</strong>：把 OCR 层已用的 <code>span::before/after</code> 负边距扩展（<code>styles.css:700-715</code>）应用到普通文本层，扩大起选区域，零 JS 改动。<em>风险：可能干扰 caretRangeFromPoint 的单词边界，需在真实 PDF 上验证后再定。</em></li>
+    <li><strong>延迟浮层显隐</strong>：pointerdown 不再立即 setInfo(null)，避免拖拽时闪烁；POPOVER_H 改实测值。</li>
+    <li><strong>点词扩句翻译</strong>：命中词后向前后扩到句末标点，实现"点词翻译整句"，真正替代手动划句。</li>
+    <li><strong>放宽划选工具限制</strong>：在 underline 等工具下也允许划句翻译，减少切换成本。</li>
+    <li><strong>触屏补 touch-action</strong>：文本层加 <code>touch-action: pan-y</code>，避免触屏划选与滚动冲突。</li>
+  </ol>
+</section>
+
+<section>
+  <h2>八、第 7 项：写作拼写/时态错误提醒</h2>
+  <div class="callout">
+    已实现最低成本方案：复用现有 <code>folio:ai-check-writing</code> 通道，扩展 prompt 与 type 枚举，零新增依赖，完整保留"手动触发 + 只提示不改写"（FR-46）。
+  </div>
+  <h3>改动</h3>
+  <table>
+    <tr><th>文件</th><th>改动</th></tr>
+    <tr><td><code>electron/ai.cjs</code></td><td>检查 prompt 增加 SPELLING / VERB TENSE 两类，要求必须给出正确形式（如 recieve→receive、go→went）</td></tr>
+    <tr><td><code>src/drafts.ts</code> / <code>src/draftText.ts</code></td><td><code>DraftCheckType</code> 与 <code>CHECK_TYPES</code> 扩展 <code>spelling</code>/<code>tense</code></td></tr>
+    <tr><td><code>src/DraftStudio.tsx</code></td><td>状态文案更新；两种 type 各自渲染标签</td></tr>
+    <tr><td><code>src/draft-studio.css</code></td><td>spelling 橙色标签、tense 绿色标签</td></tr>
+    <tr><td><code>src/i18n.ts</code></td><td>拼写/时态词条与状态文案</td></tr>
+    <tr><td><code>src/draftText.test.ts</code></td><td>新增解析用例</td></tr>
+  </table>
+  <h3>验证证据（CDP 10/10）</h3>
+  <pre>两条提示正确返回：拼写「recieve 应为 receive」/ 时态「go 应为 went」
+标签文案与 CSS class 正确（拼写/tense）
+正文保持原样未被改写
+无「应用/替换」按钮（符合 FR-46）
+渲染进程零错误</pre>
+  <figure><img src="../screenshots/m13/02-writing-spelling-tense.png" alt="写作拼写时态提示" /><figcaption>图 2：写作检查返回拼写（橙）与时态（绿）提示，给出正确形式，正文不变</figcaption></figure>
+</section>
+
+<section>
+  <h2>九、改动文件清单与验证汇总</h2>
+  <p><strong>改动文件：</strong>39 个（渲染进程 31 + 主进程 7 + 测试/配置），约 +1027 / -528 行。新增 <code>src/productInfo.ts</code>、<code>electron/locale.cjs</code>，以及 <code>docs/project/i18n-{a,b,c,updater,version,writing}.json</code> 与合并/校验脚本。</p>
+  <table>
+    <tr><th>验证</th><th>结果</th></tr>
+    <tr><td>Vite + TS 构建</td><td>通过</td></tr>
+    <tr><td>Vitest</td><td>27 文件 / 330 例全过</td></tr>
+    <tr><td>中文化 CDP 回归（qa-m13/verify-i18n.mjs）</td><td>17/17</td></tr>
+    <tr><td>写作纠错 CDP 回归（qa-m13/verify-writing.mjs）</td><td>10/10</td></tr>
+    <tr><td>主进程语法</td><td>8 文件全过</td></tr>
+  </table>
+  <h3>待你拍板 / 边界</h3>
+  <ul>
+    <li><strong>产品名与对外版本号</strong>：仍未定，本报告用"定制版本 M13"占位，未品牌化。</li>
+    <li><strong>自更新</strong>：若要本 fork 自更新，需单独做发布工程（改 publish 源 + 建 release feed + token）。</li>
+    <li><strong>划句体验</strong>：5 条建议未落地，等你评审；其中"扩展命中区"建议先在真实 PDF 验证副作用。</li>
+    <li><strong>exe 分发</strong>：<code>folio-exe/</code> 中的 exe 是上一版（写作模块 S7），本次改动需重新 <code>npm run dist:win</code> 才会进入可执行文件。</li>
+  </ul>
+</section>
+
+<footer>英文 PDF 精读辅助工具 · M13 七项需求全面检查与优化报告 · 2026-12-21 · 按 npm.cmd run app 真实路径验证</footer>
+</main>
+</body>
+</html>

@@ -1,24 +1,25 @@
 const { randomUUID } = require("node:crypto");
+const { isZh } = require("./locale.cjs");
 
 function validatePrintJob(job) {
   if (!job || !["Letter", "A4", "Legal"].includes(job.paper) || ![150, 300, 600].includes(job.dpi) || typeof job.landscape !== "boolean"
     || typeof job.booklet !== "boolean" || !Number.isInteger(job.copies) || job.copies < 1 || job.copies > 999
     || typeof job.printer !== "string" || job.printer.length > 512
-    || !Array.isArray(job.images) || !job.images.length || job.images.length > 100) throw new Error("Invalid print settings.");
+    || !Array.isArray(job.images) || !job.images.length || job.images.length > 100) throw new Error(isZh() ? "打印设置无效。" : "Invalid print settings.");
   const paper = { Letter: [612, 792], A4: [595.28, 841.89], Legal: [612, 1008] }[job.paper];
   const dimensions = (job.landscape ? [...paper].reverse() : paper).map(points => Math.ceil(points * job.dpi / 72));
   // Match renderer allocation checks; validate dimensions before Chromium decodes any images.
   if (dimensions[0] * dimensions[1] > 48_000_000 || dimensions[0] * dimensions[1] * 4 * job.images.length > 576 * 1024 * 1024) {
-    throw new Error("Decoded print images exceed the memory limit. Select fewer pages, reduce poster scale/overlap, or choose a lower DPI.");
+    throw new Error(isZh() ? "解码后的打印图片超出内存限制。请减少页数、缩小海报比例/重叠，或选择更低的 DPI。" : "Decoded print images exceed the memory limit. Select fewer pages, reduce poster scale/overlap, or choose a lower DPI.");
   }
   let bytes = 0;
   for (const image of job.images) {
-    if (typeof image !== "string" || image.length > 64 * 1024 * 1024 || !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(image)) throw new Error("Invalid print image or image above 64 MiB. Choose a lower DPI.");
+    if (typeof image !== "string" || image.length > 64 * 1024 * 1024 || !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(image)) throw new Error(isZh() ? "打印图片无效或超过 64 MiB。请选择更低的 DPI。" : "Invalid print image or image above 64 MiB. Choose a lower DPI.");
     const header = Buffer.from(image.slice(22, 70), "base64");
     if (header.length < 33 || header.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a" || header.readUInt32BE(8) !== 13
-      || header.toString("ascii", 12, 16) !== "IHDR" || header.readUInt32BE(16) !== dimensions[0] || header.readUInt32BE(20) !== dimensions[1]) throw new Error("Print image dimensions do not match the selected DPI and paper size.");
+      || header.toString("ascii", 12, 16) !== "IHDR" || header.readUInt32BE(16) !== dimensions[0] || header.readUInt32BE(20) !== dimensions[1]) throw new Error(isZh() ? "打印图片尺寸与所选 DPI 和纸张尺寸不符。" : "Print image dimensions do not match the selected DPI and paper size.");
     bytes += image.length;
-    if (bytes > 64 * 1024 * 1024) throw new Error("Print job exceeds 64 MB. Select fewer pages.");
+    if (bytes > 64 * 1024 * 1024) throw new Error(isZh() ? "打印任务超过 64 MB。请减少页数。" : "Print job exceeds 64 MB. Select fewer pages.");
   }
 }
 
@@ -37,13 +38,13 @@ function registerPrinting(handle, getOwner) {
   let printing = false;
   handle("folio:printers", async () => (await getOwner().webContents.getPrintersAsync()).map(p => ({ name: p.name, displayName: p.displayName, isDefault: p.isDefault })));
   handle("folio:print-sheets", async (_event, job) => {
-    if (printing) return { ok: false, error: "Another print dialog is already open." };
+    if (printing) return { ok: false, error: isZh() ? "另一个打印对话框已打开。" : "Another print dialog is already open." };
     validatePrintJob(job);
     printing = true;
     let printWindow;
     try {
       const owner = getOwner();
-      if (job.printer && !(await owner.webContents.getPrintersAsync()).some(p => p.name === job.printer)) throw new Error("The selected printer is no longer available.");
+      if (job.printer && !(await owner.webContents.getPrintersAsync()).some(p => p.name === job.printer)) throw new Error(isZh() ? "所选打印机已不可用。" : "The selected printer is no longer available.");
       printWindow = new BrowserWindow({ show: false, parent: owner, width: 800, height: 1000,
         webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, partition: `folio-print-${randomUUID()}` } });
       printWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
@@ -63,7 +64,7 @@ function registerPrinting(handle, getOwner) {
           copies: job.copies, collate: true, pageSize: job.paper, landscape: job.landscape, dpi: { horizontal: job.dpi, vertical: job.dpi },
           margins: { marginType: "none" }, scaleFactor: 100, pagesPerSheet: 1,
           duplexMode: job.booklet ? (job.landscape ? "shortEdge" : "longEdge") : "simplex" },
-        (ok, error) => resolve({ ok, error: ok ? undefined : error || "Printing cancelled or failed." }));
+        (ok, error) => resolve({ ok, error: ok ? undefined : error || (isZh() ? "打印已取消或失败。" : "Printing cancelled or failed.") }));
       });
     } catch (error) { return { ok: false, error: error.message }; }
     finally { if (printWindow && !printWindow.isDestroyed()) printWindow.destroy(); printing = false; }

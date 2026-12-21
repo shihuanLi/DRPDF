@@ -6,6 +6,7 @@ const crypto = require("node:crypto");
 const { safePdfName } = require("./filenames.cjs");
 const { guardSession } = require("./network.cjs");
 const { MAX_DOCUMENT_BYTES } = require("./document-files.cjs");
+const { isZh } = require("./locale.cjs");
 
 const TOTAL_TIMEOUT_MS = 60_000;
 // Pages are laid out like a desktop browser window: 1280 CSS px wide, no margins.
@@ -142,13 +143,13 @@ async function captureWebpage(rawUrl, approvedLocal, signal) {
         generateDocumentOutline: true,
         generateTaggedPDF: true,
       });
-      if (data.length > MAX_DOCUMENT_BYTES) return { error: "The converted webpage is larger than 300 MB." };
+      if (data.length > MAX_DOCUMENT_BYTES) return { error: isZh() ? "转换后的网页超过 300 MB。" : "The converted webpage is larger than 300 MB." };
       return { name: safePdfName(contents.getTitle(), new URL(contents.getURL() || url.toString()).hostname), data };
     })(), TOTAL_TIMEOUT_MS, "timeout")]);
   } catch (error) {
     if (signal?.aborted) return { cancelled: true };
-    if (error?.message === "timeout") return { error: "The webpage took too long to load." };
-    return { error: `Couldn't load that webpage${error?.code ? ` (${error.code})` : ""}.` };
+    if (error?.message === "timeout") return { error: isZh() ? "网页加载时间过长。" : "The webpage took too long to load." };
+    return { error: isZh() ? `无法加载该网页${error?.code ? `（${error.code}）` : ""}。` : `Couldn't load that webpage${error?.code ? ` (${error.code})` : ""}.` };
   } finally {
     win?.destroy();
     guard.close();

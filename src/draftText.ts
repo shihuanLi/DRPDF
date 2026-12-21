@@ -70,7 +70,7 @@ export function draftToMarkdown(draft: Draft, images: { image: DraftImage; resol
   return out.join("\n").replace(/\n{3,}/g, "\n\n") + "\n";
 }
 
-const CHECK_TYPES: DraftCheckType[] = ["structure", "word", "grammar"];
+const CHECK_TYPES: DraftCheckType[] = ["structure", "word", "grammar", "spelling", "tense"];
 
 function extractJson(raw: string): unknown {
   const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();

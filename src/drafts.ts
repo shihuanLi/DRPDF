@@ -27,7 +27,7 @@ export interface DraftImage {
   createdAt: number;
 }
 
-export type DraftCheckType = "structure" | "word" | "grammar";
+export type DraftCheckType = "structure" | "word" | "grammar" | "spelling" | "tense";
 
 export interface DraftCheck {
   id: string;

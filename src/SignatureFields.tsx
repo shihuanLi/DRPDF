@@ -4,6 +4,7 @@ import type { PageViewport } from "pdfjs-dist";
 import type { PDFDocumentProxy } from "./pdf";
 import type { EventBus, PDFViewer } from "./viewer";
 import { Icon } from "./icons";
+import { useT } from "./i18n";
 import { detectSignatureTargets, fitSignature, readSignatures, uncoveredTargets, type SavedSignature, type SignatureImage, type SignatureTarget } from "./signatures";
 
 interface FieldActions {
@@ -18,6 +19,7 @@ interface Pick { field: SignatureTarget; button: HTMLButtonElement; saved: Saved
 function FieldPicker({ pick, close, onSign, container }: {
   pick: Pick; close: () => void; container: HTMLDivElement; onSign: (image: SavedSignature) => Promise<void>;
 }) {
+  const t = useT();
   const card = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -81,7 +83,7 @@ function FieldPicker({ pick, close, onSign, container }: {
     try { await onSign(image); close(); }
     catch (reason) { setError((reason as Error).message); setBusy(false); }
   }
-  return createPortal(<div ref={card} className="signature-field-picker" role="dialog" aria-label={"Sign " + pick.field.label}>
+  return createPortal(<div ref={card} className="signature-field-picker" role="dialog" aria-label={`${t("Sign")} ${pick.field.label}`}>
     <strong>{pick.field.label}</strong>
     {pick.saved.map(image => <button key={image.key} disabled={busy} onClick={() => void choose(image)}>
       <img src={image.url} alt="" /><span>{image.name}</span>
@@ -93,6 +95,7 @@ function FieldPicker({ pick, close, onSign, container }: {
 function PageFields({ pdf, view, container, stampRects, placing, onSign, onCapture }: FieldActions & {
   pdf: PDFDocumentProxy; view: PageView; container: HTMLDivElement;
 }) {
+  const t = useT();
   const [host] = useState(() => Object.assign(document.createElement("div"), { className: "signature-field-layer" }));
   const [fields, setFields] = useState<SignatureTarget[]>([]);
   const [pick, setPick] = useState<Pick | null>(null);
@@ -123,7 +126,7 @@ function PageFields({ pdf, view, container, stampRects, placing, onSign, onCaptu
   return <>{createPortal(open.map(field => {
     const [left, bottom, right, top] = field.rect;
     const [x1, y1] = vp.convertToViewportPoint(left, bottom), [x2, y2] = vp.convertToViewportPoint(right, top);
-    return <button key={field.id} className="signature-hit" aria-label={"Sign " + field.label} title={field.label} disabled={placing}
+    return <button key={field.id} className="signature-hit" aria-label={`${t("Sign")} ${field.label}`} title={field.label} disabled={placing}
       aria-haspopup="dialog" aria-expanded={pick?.field === field} style={{
         left: Math.min(x1, x2) / vp.width * 100 + "%", top: Math.min(y1, y2) / vp.height * 100 + "%",
         width: Math.abs(x2 - x1) / vp.width * 100 + "%", height: Math.abs(y2 - y1) / vp.height * 100 + "%",
@@ -132,7 +135,7 @@ function PageFields({ pdf, view, container, stampRects, placing, onSign, onCaptu
         const saved = readSignatures();
         if (!saved.length) { onCapture(view.id, field); return; }
         setPick({ field, button: event.currentTarget, saved });
-      }}><Icon name="signature" size={15} /><span>Sign</span></button>;
+      }}><Icon name="signature" size={15} /><span>{t("Sign")}</span></button>;
   }), host)}
     {pick && open.includes(pick.field) && <FieldPicker pick={pick} close={close} container={container}
       onSign={image => onSign(view.id, image, fitSignature(image, pick.field.rect))} />}

@@ -70,13 +70,13 @@ export function SearchBar({
         <u>ab</u>
       </button>
       <span className="divider" />
-      <button className="pill-btn" onClick={() => step(true)} disabled={!result.total} title={keys("Previous (Shift+Enter)")}>
+      <button className="pill-btn" onClick={() => step(true)} disabled={!result.total} title={keys(`${tr("Previous")} (Shift+Enter)`)}>
         <Icon name="chevronUp" size={16} />
       </button>
-      <button className="pill-btn" onClick={() => step(false)} disabled={!result.total} title="Next (Enter)">
+      <button className="pill-btn" onClick={() => step(false)} disabled={!result.total} title={`${tr("Next")} (Enter)`}>
         <Icon name="chevronDown" size={16} />
       </button>
-      <button className="pill-btn" onClick={onClose} title="Close (Esc)">
+      <button className="pill-btn" onClick={onClose} title={`${tr("Close")} (Esc)`}>
         <Icon name="close" size={15} />
       </button>
     </div>

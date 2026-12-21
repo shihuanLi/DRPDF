@@ -15,6 +15,7 @@ const { defaultPaper } = require("./paper.cjs");
 const { registerPrinting } = require("./printing.cjs");
 const dictionary = require("./dictionary.cjs");
 const { MAX_DOCUMENT_BYTES, checkDiskPath, resolvePath, readRegular } = require("./document-files.cjs");
+const { isZh } = require("./locale.cjs");
 
 if (!app.isPackaged && process.env.FOLIO_TEST_USER_DATA) app.setPath("userData", process.env.FOLIO_TEST_USER_DATA);
 // Automated tests drive a window that never appears, so a local run doesn't take over the screen or focus.
@@ -101,7 +102,7 @@ async function sendFile(file) {
     const data = await readRegular(await resolvePath(file));
     if (!target.isDestroyed()) target.webContents.send("folio:open-file", { name: path.basename(file), data });
   } catch (err) {
-    dialog.showErrorBox("Couldn't open file", `${file}\n\n${err.userMessage ?? err.message}`);
+    dialog.showErrorBox(isZh() ? "无法打开文件" : "Couldn't open file", `${file}\n\n${err.userMessage ?? err.message}`);
   }
 }
 
@@ -116,7 +117,7 @@ async function sendWordFile(file, target) {
     send("folio:open-file", { ...await openWord(file, (msg) => logConvert(`${file}: ${msg}`)), token });
   } catch (error) {
     logConvert(`${file}: ${error?.stack || error}`);
-    send("folio:open-failed", { token, message: `Couldn't convert “${original}” to PDF. ${error?.userMessage ?? ""}`.trim() });
+    send("folio:open-failed", { token, message: ((isZh() ? `无法将“${original}”转换为 PDF。` : `Couldn't convert “${original}” to PDF.`) + ` ${error?.userMessage ?? ""}`).trim() });
   }
 }
 
@@ -308,8 +309,8 @@ function createWindow() {
     if (contents !== cameraOwner || permission !== "media" || !details.isMainFrame
       || !trustedCameraOrigin(details.requestingUrl) || !details.mediaTypes?.length
       || details.mediaTypes.some(type => type !== "video")) return callback(false);
-    dialog.showMessageBox(win, { type: "question", title: "Use camera for signature?", message: "Allow Folio to use your camera to capture a signature?",
-      detail: "Camera images are processed on this device. No microphone is requested.", buttons: ["Allow camera", "Cancel"], defaultId: 1, cancelId: 1 })
+    dialog.showMessageBox(win, { type: "question", title: isZh() ? "使用摄像头拍摄签名？" : "Use camera for signature?", message: isZh() ? "是否允许 Folio 使用摄像头拍摄签名？" : "Allow Folio to use your camera to capture a signature?",
+      detail: isZh() ? "摄像头画面仅在本机处理，不会请求麦克风权限。" : "Camera images are processed on this device. No microphone is requested.", buttons: [isZh() ? "允许使用摄像头" : "Allow camera", isZh() ? "取消" : "Cancel"], defaultId: 1, cancelId: 1 })
       .then(result => callback(result.response === 0)).catch(() => callback(false));
   });
 
@@ -374,12 +375,12 @@ function createWindow() {
   win.webContents.on("will-prevent-unload", (e) => {
     const choice = dialog.showMessageBoxSync(win, {
       type: "question",
-      buttons: ["Close without saving", "Cancel"],
+      buttons: [isZh() ? "不保存并关闭" : "Close without saving", isZh() ? "取消" : "Cancel"],
       defaultId: 1,
       cancelId: 1,
-      title: "Unsaved changes",
-      message: "One or more tabs have unsaved changes.",
-      detail: `Press ${IS_MAC ? "⌘S" : "Ctrl+S"} in each marked tab to save a copy before closing Folio.`,
+      title: isZh() ? "未保存的更改" : "Unsaved changes",
+      message: isZh() ? "有一个或多个标签页包含未保存的更改。" : "One or more tabs have unsaved changes.",
+      detail: isZh() ? `请在每个标记的标签页中按 ${IS_MAC ? "⌘S" : "Ctrl+S"} 保存副本，然后再关闭 Folio。` : `Press ${IS_MAC ? "⌘S" : "Ctrl+S"} in each marked tab to save a copy before closing Folio.`,
     });
     if (choice === 0) e.preventDefault();
   });
@@ -392,11 +393,11 @@ function setupMacMenu() {
   const menu = Menu.buildFromTemplate([
     { role: "appMenu" },
     {
-      label: "File",
+      label: isZh() ? "文件" : "File",
       submenu: [
         {
           id: "file-print",
-          label: "Print…",
+          label: isZh() ? "打印…" : "Print…",
           accelerator: "CommandOrControl+P",
           enabled: false,
           click: () => {
@@ -441,10 +442,10 @@ async function openLink(rawUrl) {
     const mail = url.protocol === "mailto:";
     const { response } = await dialog.showMessageBox(win, {
       type: "question",
-      title: "Open link?",
-      message: mail ? "Open this email link in your mail app?" : `Open ${url.host} in your browser?`,
+      title: isZh() ? "打开链接？" : "Open link?",
+      message: mail ? (isZh() ? "在邮件应用中打开此邮件链接？" : "Open this email link in your mail app?") : (isZh() ? `在浏览器中打开 ${url.host}？` : `Open ${url.host} in your browser?`),
       detail: shortUrl(url),
-      buttons: [mail ? "Open mail app" : "Open link", "Cancel"],
+      buttons: [mail ? (isZh() ? "打开邮件应用" : "Open mail app") : (isZh() ? "打开链接" : "Open link"), isZh() ? "取消" : "Cancel"],
       defaultId: 0,
       cancelId: 1,
     }).finally(() => { askingAboutLink = false; });
@@ -459,10 +460,10 @@ async function confirmLocalAddress(url, addresses, signal) {
   const { response } = await dialog.showMessageBox(win, {
     signal, // closing the tab that asked dismisses the question, as if Cancel was chosen
     type: "warning",
-    title: "Open a local address?",
-    message: `Open ${url.host}?`,
-    detail: `Allow ${url.origin} to connect to the following resolved addresses?\n\n${addresses.join(", ")}\n\n${shortUrl(url)}`,
-    buttons: ["Open", "Cancel"],
+    title: isZh() ? "打开本机地址？" : "Open a local address?",
+    message: isZh() ? `打开 ${url.host}？` : `Open ${url.host}?`,
+    detail: isZh() ? `是否允许 ${url.origin} 连接以下解析出的地址？\n\n${addresses.join(", ")}\n\n${shortUrl(url)}` : `Allow ${url.origin} to connect to the following resolved addresses?\n\n${addresses.join(", ")}\n\n${shortUrl(url)}`,
+    buttons: [isZh() ? "打开" : "Open", isZh() ? "取消" : "Cancel"],
     defaultId: 1,
     cancelId: 1,
   });
@@ -502,7 +503,7 @@ async function downloadPdf(url, approvedLocal, signal) {
     let timer;
     const alive = () => {
       clearTimeout(timer);
-      if (!done) timer = setTimeout(() => finish({ error: "The download timed out." }), 60_000);
+      if (!done) timer = setTimeout(() => finish({ error: isZh() ? "下载超时。" : "The download timed out." }), 60_000);
     };
     alive();
     request.on("redirect", alive);
@@ -513,23 +514,23 @@ async function downloadPdf(url, approvedLocal, signal) {
     // Track redirects ourselves: the final address usually carries the real file name.
     request.on("redirect", (_status, _method, redirectUrl) => {
       const next = new URL(redirectUrl, url);
-      if (++hops > 10) return finish({ error: "That link redirects too many times." });
-      if (next.protocol !== "http:" && next.protocol !== "https:") return finish({ error: "That link redirects somewhere Folio can't open." });
+      if (++hops > 10) return finish({ error: isZh() ? "该链接重定向次数过多。" : "That link redirects too many times." });
+      if (next.protocol !== "http:" && next.protocol !== "https:") return finish({ error: isZh() ? "该链接重定向到了 Folio 无法打开的地址。" : "That link redirects somewhere Folio can't open." });
       url = next;
       request.followRedirect();
     });
     request.on("error", () => finish({ error: guard.refusedLocal()
-      ? "That link leads to a local network address, so Folio didn't follow it." : `Couldn't reach ${url.hostname}.` }));
+      ? (isZh() ? "该链接指向本地网络地址，Folio 未继续访问。" : "That link leads to a local network address, so Folio didn't follow it.") : (isZh() ? `无法连接 ${url.hostname}。` : `Couldn't reach ${url.hostname}.`) }));
     request.on("response", (response) => {
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        return finish({ error: `The server responded with ${response.statusCode}${response.statusMessage ? " " + response.statusMessage : ""}.` });
+        return finish({ error: isZh() ? `服务器返回了 ${response.statusCode}${response.statusMessage ? " " + response.statusMessage : ""}。` : `The server responded with ${response.statusCode}${response.statusMessage ? " " + response.statusMessage : ""}.` });
       }
       const header = (key) => [].concat(response.headers[key] ?? [])[0];
       // A webpage: stop downloading and let the caller render it to PDF instead.
       if (/\b(text\/html|application\/xhtml\+xml)\b/i.test(header("content-type") ?? "")) {
         return finish({ webpage: url.toString() });
       }
-      const tooBig = { error: "That PDF is larger than 300 MB." };
+      const tooBig = { error: isZh() ? "该 PDF 超过 300 MB。" : "That PDF is larger than 300 MB." };
       if (Number(header("content-length")) > MAX_URL_PDF_BYTES) return finish(tooBig);
       const chunks = [];
       let size = 0;
@@ -540,7 +541,7 @@ async function downloadPdf(url, approvedLocal, signal) {
         if (/^\s*(<!doctype html|<html|<head|<body)/i.test(head.subarray(0, 512).toString("latin1"))) {
           finish({ webpage: url.toString() });
         } else {
-          finish({ error: "That link isn't a PDF or a webpage." });
+          finish({ error: isZh() ? "该链接不是 PDF 或网页。" : "That link isn't a PDF or a webpage." });
         }
         return false;
       };
@@ -554,7 +555,7 @@ async function downloadPdf(url, approvedLocal, signal) {
           checkHeader(Buffer.concat(chunks, 1024));
         }
       });
-      response.on("error", () => finish({ error: "The download was interrupted." }));
+      response.on("error", () => finish({ error: isZh() ? "下载已中断。" : "The download was interrupted." }));
       response.on("end", () => {
         if (done) return;
         const data = Buffer.concat(chunks);
@@ -629,9 +630,9 @@ if (!app.requestSingleInstanceLock()) {
     handle("folio:fetch-pdf", async (_event, rawUrl, id) => {
       let url;
       try { url = new URL(typeof rawUrl === "string" && rawUrl.length <= 8192 ? rawUrl.trim() : ""); }
-      catch { return { error: "That isn't a valid web address." }; }
-      if (url.protocol !== "http:" && url.protocol !== "https:") return { error: "Only http:// and https:// links can be opened." };
-      if (importing) return { error: "Another link is still opening." };
+      catch { return { error: isZh() ? "这不是有效的网址。" : "That isn't a valid web address." }; }
+      if (url.protocol !== "http:" && url.protocol !== "https:") return { error: isZh() ? "只能打开 http:// 和 https:// 链接。" : "Only http:// and https:// links can be opened." };
+      if (importing) return { error: isZh() ? "另一个链接仍在打开中。" : "Another link is still opening." };
       const controller = new AbortController();
       const { signal } = controller;
       importing = { id: typeof id === "string" ? id : "", controller };
@@ -644,7 +645,7 @@ if (!app.requestSingleInstanceLock()) {
         if (!result.webpage) return result;
         return await captureWebpage(result.webpage, approved?.origin === new URL(result.webpage).origin ? approved : null, signal);
       } catch {
-        return signal.aborted ? { cancelled: true } : { error: `Couldn't open a verified connection to ${url.hostname}.` };
+        return signal.aborted ? { cancelled: true } : { error: isZh() ? `无法与 ${url.hostname} 建立已验证的连接。` : `Couldn't open a verified connection to ${url.hostname}.` };
       } finally { importing = null; }
     });
     handle("folio:cancel-fetch-pdf", (_event, id) => {
@@ -668,6 +669,14 @@ if (!app.requestSingleInstanceLock()) {
     });
     on("folio:can-print", (_e, enabled) => {
       if (printMenuItem) printMenuItem.enabled = !!enabled && !!win && !win.isDestroyed();
+    });
+    // Mirror the renderer's UI language so main-process native dialogs use the same locale.
+    on("folio:set-locale", (_e, locale) => {
+      try {
+        const file = path.join(app.getPath("userData"), "folio-locale.json");
+        fs.writeFileSync(file + ".tmp", JSON.stringify({ locale: locale === "zh" ? "zh" : "en" }));
+        fs.renameSync(file + ".tmp", file);
+      } catch {}
     });
     on("folio:theme", (_e, theme) => {
       if (win && Object.hasOwn(TITLEBAR, theme)) {

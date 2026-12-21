@@ -3,23 +3,25 @@ import { clearRecent, listRecent, removeRecent, type RecentFile } from "./recent
 import { Icon } from "./icons";
 import { keys } from "./platform";
 import { formatBytes } from "./Dialogs";
-import { useT } from "./i18n";
+import { t as translated, useT } from "./i18n";
 import { updateSummary } from "./updates";
+import { CUSTOM_BUILD_LABEL } from "./productInfo";
 
 function timeAgo(t: number) {
   const s = (Date.now() - t) / 1000;
-  if (s < 60) return "Just now";
-  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
-  if (s < 86400 * 7) return `${Math.floor(s / 86400)}d ago`;
+  if (s < 60) return translated("Just now");
+  if (s < 3600) return `${Math.floor(s / 60)}${translated("m ago")}`;
+  if (s < 86400) return `${Math.floor(s / 3600)}${translated("h ago")}`;
+  if (s < 86400 * 7) return `${Math.floor(s / 86400)}${translated("d ago")}`;
   return new Date(t).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
 function UpdateLine({ status }: { status: UpdateStatus }) {
+  const t = useT();
   const desktop = window.folioDesktop!;
   const check = (
     <button className="link version-action" onClick={() => desktop.checkForUpdates()}>
-      Check for updates
+      {t("Check for updates")}
     </button>
   );
   switch (status.state) {
@@ -28,16 +30,16 @@ function UpdateLine({ status }: { status: UpdateStatus }) {
         <>
           {" · "}
           <button className="link version-action" onClick={() => desktop.installUpdate()}>
-            Restart to update to {status.version}
+            {t("Restart to update to ")}{status.version}
           </button>
         </>
       );
     case "latest":
-      return <> · Up to date · {check}</>;
+      return <> · {t("Up to date")} · {check}</>;
     case "error":
       return (
         <>
-          <span title={status.message}> · Couldn't check for updates</span> · {check}
+          <span title={status.message}> · {t("Couldn't check for updates")}</span> · {check}
         </>
       );
     case "available":
@@ -45,7 +47,7 @@ function UpdateLine({ status }: { status: UpdateStatus }) {
         <>
           {" · "}
           <button className="link version-action" onClick={() => void desktop.openDownload()}>
-            Download Folio {status.version}
+            {t("Download Folio ")}{status.version}
           </button>
         </>
       );
@@ -89,7 +91,7 @@ export function Welcome({ active, onPick, onOpenUrl, onOpenRecent, onSample, onO
 
   const forget = async (id: string) => {
     try { await removeRecent(id); setRecent((r) => r.filter((f) => f.id !== id)); setRecentError(null); }
-    catch { setRecentError("Couldn’t remove the recent file and its recognized text. Please try again."); }
+    catch { setRecentError(t("Couldn’t remove the recent file and its recognized text. Please try again.")); }
   };
 
   return (
@@ -131,9 +133,9 @@ export function Welcome({ active, onPick, onOpenUrl, onOpenRecent, onSample, onO
               <button
                 className="link"
                 onClick={async () => {
-                  if (!confirm("Remove all recent files and all saved recognized text from this device?")) return;
+                  if (!confirm(t("Remove all recent files and all saved recognized text from this device?"))) return;
                   try { await clearRecent(); setRecent([]); setRecentError(null); }
-                  catch { setRecentError("Couldn’t clear recent files and recognized text. Please try again."); }
+                  catch { setRecentError(t("Couldn’t clear recent files and recognized text. Please try again.")); }
                 }}
               >
                 {t("Clear all")}
@@ -173,7 +175,7 @@ export function Welcome({ active, onPick, onOpenUrl, onOpenRecent, onSample, onO
 
         {version && (
           <p className="version">
-            Folio {version}
+            {t("Folio ")}{version} · {t("Custom build")} {CUSTOM_BUILD_LABEL}
             {update && <UpdateLine status={update} />}
           </p>
         )}

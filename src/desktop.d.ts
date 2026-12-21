@@ -35,6 +35,8 @@ interface FolioDesktop {
   downloadOcrModel(code: string): Promise<Uint8Array<ArrayBuffer>>;
   openInstallation(): Promise<string>;
   setTheme(theme: string): void;
+  /** Mirror the renderer UI language into the main process for native dialog text. */
+  setLocale(locale: "zh" | "en"): void;
   installUpdate(): void;
   onUpdateStatus(callback: (status: UpdateStatus) => void): () => void;
   checkForUpdates(): void;

@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import { DocumentTabs, type ReaderFrame } from "./documentTabs";
 import { takeUpgradeNotes } from "./releaseNotes";
+import { getLocale } from "./i18n";
 import "pdfjs-dist/web/pdf_viewer.css";
 import "./styles.css";
 import "./reading-tools.css";
@@ -16,6 +17,8 @@ if (reader) {
       desktop.installUpdate();
     } };
     document.documentElement.classList.add("desktop", `platform-${desktop.platform}`);
+    // Native dialogs in the main process follow the renderer's saved language.
+    desktop.setLocale?.(getLocale());
   }
   // No StrictMode: the pdf.js viewer binds imperatively to its container once.
   void import("./App").then(({ default: App }) => {

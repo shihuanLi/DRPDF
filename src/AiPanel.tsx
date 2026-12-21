@@ -99,6 +99,7 @@ const storedMessages = (messages: Message[]) =>
   messages.filter((m) => !m.error && m.content).map(({ role, content, context }) => ({ role, content, ...(context ? { context } : {}) }));
 
 function NewConversationDialog({ onCancel, onConfirm }: { onCancel: () => void; onConfirm: () => void }) {
+  const tr = useT();
   return <div onMouseDownCapture={event => {
     // The backdrop closes on mousedown; its default action must not blur the restored button.
     if (event.target === event.currentTarget.querySelector(".modal-backdrop")) event.preventDefault();
@@ -111,12 +112,12 @@ function NewConversationDialog({ onCancel, onConfirm }: { onCancel: () => void; 
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }}>
-    <Modal title="Start a new conversation?" onClose={onCancel}>
+    <Modal title={tr("Start a new conversation?")} onClose={onCancel}>
       <div className="password-form">
-        <p>The current conversation for this document will be deleted. This cannot be undone.</p>
+        <p>{tr("The current conversation for this document will be deleted. This cannot be undone.")}</p>
         <div className="form-actions">
-          <button className="btn ghost" autoFocus onClick={onCancel}>Cancel</button>
-          <button className="btn primary" onClick={onConfirm}>Delete conversation</button>
+          <button className="btn ghost" autoFocus onClick={onCancel}>{tr("Cancel")}</button>
+          <button className="btn primary" onClick={onConfirm}>{tr("Delete conversation")}</button>
         </div>
       </div>
     </Modal>
@@ -186,7 +187,7 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
   }, [docId, messages, busy, generation, persist]);
   useEffect(() => {
     let current = true;
-    void ai?.status().then(value => { if (current) setStatus(value); }).catch(() => { if (current) setSetupError("Couldn't check AI connections."); });
+    void ai?.status().then(value => { if (current) setStatus(value); }).catch(() => { if (current) setSetupError(tr("Couldn't check AI connections.")); });
     return () => { current = false; };
   }, [ai, keyRevision]);
   useEffect(() => { if (context) inputRef.current?.focus(); }, [context]);
@@ -219,7 +220,7 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
         const last = next[next.length - 1];
         if (!last || last.role !== "assistant") return list;
         if (event.type === "delta") next[next.length - 1] = { ...last, content: last.content + (event.text ?? "") };
-        if (event.type === "error") next[next.length - 1] = { ...last, error: { message: event.message ?? "Something went wrong.", code: event.code, link: event.link } };
+        if (event.type === "error") next[next.length - 1] = { ...last, error: { message: event.message ?? tr("Something went wrong."), code: event.code, link: event.link } };
         return next;
       });
       if (event.type !== "delta") {
@@ -303,7 +304,7 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
       setBusy(null);
       setMessages((list) => {
         const next = list.slice();
-        next[next.length - 1] = { role: "assistant", content: "", error: { message: "Folio couldn't send that question." } };
+        next[next.length - 1] = { role: "assistant", content: "", error: { message: tr("Folio couldn't send that question.") } };
         return next;
       });
     }
@@ -347,68 +348,68 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
           <p className="ai-checking">{tr("Checking connections…")}</p>
         ) : provider === "chatgpt" && !chatgptConnected ? (
           <div className="ai-card">
-            <h3>Use your ChatGPT plan</h3>
-            <p>Sign in with ChatGPT to ask questions using your existing ChatGPT plan (Go, Plus, or Pro). No API key needed.</p>
+            <h3>{tr("Use your ChatGPT plan")}</h3>
+            <p>{tr("Sign in with ChatGPT to ask questions using your existing ChatGPT plan (Go, Plus, or Pro). No API key needed.")}</p>
             {/* Stays clickable while waiting: a closed browser tab is opened again. */}
             <button className="btn primary chatgpt-btn" onClick={signIn}>
-              {signingIn ? "Open the sign-in page again" : "Continue with ChatGPT"}
+              {signingIn ? tr("Open the sign-in page again") : tr("Continue with ChatGPT")}
             </button>
-            {signingIn && <p className="fine">Finish signing in in your browser, then come back here.</p>}
-            <p className="fine">When you ask, Folio sends your question and the document's text to OpenAI. Nothing is sent otherwise.</p>
+            {signingIn && <p className="fine">{tr("Finish signing in in your browser, then come back here.")}</p>}
+            <p className="fine">{tr("When you ask, Folio sends your question and the document's text to OpenAI. Nothing is sent otherwise.")}</p>
           </div>
         ) : provider === "claude" && !(status.claude.installed && status.claude.loggedIn) ? (
           <div className="ai-card">
-            <h3>Use your Claude subscription</h3>
+            <h3>{tr("Use your Claude subscription")}</h3>
             {!status.claude.installed ? (
-              <p>Folio uses Claude Code, Anthropic's official app, signed in with your own Claude Pro or Max account. Install Claude Code, sign in once, then check again.</p>
+              <p>{tr("Folio uses Claude Code, Anthropic's official app, signed in with your own Claude Pro or Max account. Install Claude Code, sign in once, then check again.")}</p>
             ) : (
-              <p>Claude Code is installed but not signed in. Open a terminal, run <code>claude</code>, and sign in with your Claude account.</p>
+              <p>{tr("Claude Code is installed but not signed in. Open a terminal, run ")}<code>claude</code>{tr(", and sign in with your Claude account.")}</p>
             )}
             <div className="ai-card-actions">
-              {!status.claude.installed && <a className="btn ghost" href={CLAUDE_CODE_URL} target="_blank" rel="noreferrer">Get Claude Code</a>}
-              <button className="btn primary" onClick={async () => setStatus({ ...status, claude: await ai.recheckClaude() })}>Check again</button>
+              {!status.claude.installed && <a className="btn ghost" href={CLAUDE_CODE_URL} target="_blank" rel="noreferrer">{tr("Get Claude Code")}</a>}
+              <button className="btn primary" onClick={async () => setStatus({ ...status, claude: await ai.recheckClaude() })}>{tr("Check again")}</button>
             </div>
-            <p className="fine">Folio never sees your Claude password or tokens. When you ask, it sends your question and the document's text to Anthropic through Claude Code.</p>
+            <p className="fine">{tr("Folio never sees your Claude password or tokens. When you ask, it sends your question and the document's text to Anthropic through Claude Code.")}</p>
           </div>
         ) : askProvider === "agy" && !connected.agy ? (
           <div className="ai-card">
-            <h3>Use your Antigravity subscription</h3>
+            <h3>{tr("Use your Antigravity subscription")}</h3>
             {!status.agy?.installed ? (
-              <p>Folio uses the Antigravity CLI (<code>agy</code>), signed in with your Google AI or Antigravity subscription. Install it, sign in once, then check again.</p>
+              <p>{tr("Folio uses the Antigravity CLI (")}<code>agy</code>{tr("), signed in with your Google AI or Antigravity subscription. Install it, sign in once, then check again.")}</p>
             ) : (
-              <p>Antigravity CLI is installed but not signed in. Open a terminal, run <code>agy</code>, and sign in with your Google account.</p>
+              <p>{tr("Antigravity CLI is installed but not signed in. Open a terminal, run ")}<code>agy</code>{tr(", and sign in with your Google account.")}</p>
             )}
             <div className="ai-card-actions">
-              {!status.agy?.installed && <a className="btn ghost" href={AGY_URL} target="_blank" rel="noreferrer">Get Antigravity</a>}
-              <button className="btn primary" onClick={async () => setStatus({ ...status, agy: await ai.recheckAgy() })}>Check again</button>
+              {!status.agy?.installed && <a className="btn ghost" href={AGY_URL} target="_blank" rel="noreferrer">{tr("Get Antigravity")}</a>}
+              <button className="btn primary" onClick={async () => setStatus({ ...status, agy: await ai.recheckAgy() })}>{tr("Check again")}</button>
             </div>
-            <button className="link small" onClick={() => { saveAiPreference("folio:ai-gemini-mode", "api"); onSettings(); }}>Or use a Gemini API key</button>
-            <p className="fine">Folio never sees your Google password or tokens. When you ask, it sends your question and the document's text through the Antigravity CLI with tools blocked.</p>
+            <button className="link small" onClick={() => { saveAiPreference("folio:ai-gemini-mode", "api"); onSettings(); }}>{tr("Or use a Gemini API key")}</button>
+            <p className="fine">{tr("Folio never sees your Google password or tokens. When you ask, it sends your question and the document's text through the Antigravity CLI with tools blocked.")}</p>
           </div>
         ) : askProvider === "gemini" && !connected.gemini ? (
           <div className="ai-card">
-            <h3>Connect Gemini API</h3>
-            <p>{status.gemini?.configured ? "Choose a model for your questions." : "Use your own Gemini API key and choose a model in Settings."}</p>
+            <h3>{tr("Connect Gemini API")}</h3>
+            <p>{status.gemini?.configured ? tr("Choose a model for your questions.") : tr("Use your own Gemini API key and choose a model in Settings.")}</p>
             <div className="ai-card-actions">
-              <button className="btn primary" onClick={onSettings}>Open Ask AI settings</button>
+              <button className="btn primary" onClick={onSettings}>{tr("Open Ask AI settings")}</button>
             </div>
-            <button className="link small" onClick={() => saveAiPreference("folio:ai-gemini-mode", "agy")}>Or use your Antigravity subscription</button>
+            <button className="link small" onClick={() => saveAiPreference("folio:ai-gemini-mode", "agy")}>{tr("Or use your Antigravity subscription")}</button>
           </div>
         ) : provider === "openrouter" && !connected.openrouter ? (
           <div className="ai-card">
-            <h3>Connect OpenRouter</h3>
-            <p>{status.openrouter?.configured ? "Choose a model for your questions." : "Use your own API key and choose a model in Settings."}</p>
-            <button className="btn primary" onClick={onSettings}>Open Ask AI settings</button>
+            <h3>{tr("Connect OpenRouter")}</h3>
+            <p>{status.openrouter?.configured ? tr("Choose a model for your questions.") : tr("Use your own API key and choose a model in Settings.")}</p>
+            <button className="btn primary" onClick={onSettings}>{tr("Open Ask AI settings")}</button>
           </div>
         ) : provider === "custom" && !connected.custom ? (
           <div className="ai-card">
-            <h3>Connect an endpoint</h3>
-            <p>{status.custom?.configured ? "Choose a model for your questions." : "Enter your server's address, an optional key, and a model in Settings."}</p>
-            <button className="btn primary" onClick={onSettings}>Open Ask AI settings</button>
+            <h3>{tr("Connect an endpoint")}</h3>
+            <p>{status.custom?.configured ? tr("Choose a model for your questions.") : tr("Enter your server's address, an optional key, and a model in Settings.")}</p>
+            <button className="btn primary" onClick={onSettings}>{tr("Open Ask AI settings")}</button>
           </div>
         ) : isCnProvider(provider) && !connected[provider as CnProvider] ? (
           <div className="ai-card">
-            <h3>{`Connect ${PROVIDERS[provider]}`}</h3>
+            <h3>{tr("Connect ") + PROVIDERS[provider]}</h3>
             <p>{status?.[provider as CnProvider]?.configured ? tr("Choose a model for your questions.") : tr("Add your API key in Ask AI settings. Your key stays encrypted on this device.")}</p>
             <button className="btn primary" onClick={onSettings}>{tr("Open Ask AI settings")}</button>
           </div>
@@ -416,20 +417,20 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
           <>
             {provider === "chatgpt" && !status.chatgpt.welcomeSeen && (
               <div className="ai-card ai-welcome">
-                <p><strong>You're connected{status.chatgpt.email ? ` as ${status.chatgpt.email}` : ""}.</strong> Questions you ask in Folio use your ChatGPT plan. You can manage usage in ChatGPT settings.</p>
+                <p><strong>{tr("You're connected")}{status.chatgpt.email ? `${tr(" as ")}${status.chatgpt.email}` : ""}.</strong> {tr("Questions you ask in Folio use your ChatGPT plan. You can manage usage in ChatGPT settings.")}</p>
                 <div className="ai-card-actions">
-                  <a className="btn ghost" href={USAGE_URL} target="_blank" rel="noreferrer">Manage usage</a>
-                  <button className="btn primary" onClick={async () => { await ai.chatgptWelcomeSeen(); setStatus(await ai.status()); }}>Got it</button>
+                  <a className="btn ghost" href={USAGE_URL} target="_blank" rel="noreferrer">{tr("Manage usage")}</a>
+                  <button className="btn primary" onClick={async () => { await ai.chatgptWelcomeSeen(); setStatus(await ai.status()); }}>{tr("Got it")}</button>
                 </div>
               </div>
             )}
             {messages.length === 0 && (
               <div className="ai-empty">
-                <p>Ask anything about <strong>{docName.replace(/\.pdf$/i, "")}</strong>, or select text in the document and choose <em>Ask AI</em>.</p>
+                <p>{tr("Ask anything about ")}<strong>{docName.replace(/\.pdf$/i, "")}</strong>{tr(", or select text in the document and choose ")}<em>{tr("Ask AI")}</em>{tr(".")}</p>
                 <div className="suggestions">
                   {(context ? ["Explain this in simple terms", "Why does this matter?", "Summarize this passage"]
                     : ["Summarize this document", "What are the key takeaways?", "What questions does this leave open?"]).map((q) => (
-                    <button key={q} className="suggestion" onClick={() => void send(q)}>{q}</button>
+                    <button key={q} className="suggestion" onClick={() => void send(q)}>{tr(q)}</button>
                   ))}
                 </div>
               </div>
@@ -515,13 +516,13 @@ export function AiPanel({ pdf, docId, persist, docName, context, onClearContext,
               {(askProvider === "chatgpt" ? models : askProvider === "agy" ? agyModels : CLAUDE_MODELS).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
             </select>}
             {askProvider === "chatgpt" ? (
-              <span>Using ChatGPT plan · <a href={USAGE_URL} target="_blank" rel="noreferrer">Manage usage</a></span>
-            ) : askProvider === "agy" ? <span>Using Antigravity</span> : askProvider === "gemini" ? <span>Billed by Google</span> : askProvider === "openrouter" ? <span>Billed by OpenRouter</span> : askProvider === "custom" ? (
-              <span title={status?.custom.baseUrl}>Sent to {status?.custom.configured ? new URL(status.custom.baseUrl).host : "your endpoint"}</span>
+              <span>{tr("Using ChatGPT plan · ")}<a href={USAGE_URL} target="_blank" rel="noreferrer">{tr("Manage usage")}</a></span>
+            ) : askProvider === "agy" ? <span>{tr("Using Antigravity")}</span> : askProvider === "gemini" ? <span>{tr("Billed by Google")}</span> : askProvider === "openrouter" ? <span>{tr("Billed by OpenRouter")}</span> : askProvider === "custom" ? (
+              <span title={status?.custom.baseUrl}>{tr("Sent to ")}{status?.custom.configured ? new URL(status.custom.baseUrl).host : tr("your endpoint")}</span>
             ) : isCnProvider(askProvider) ? (
-              <span title={CN_PROVIDERS.find((p) => p.id === askProvider)?.baseUrl}>Sent to {PROVIDERS[askProvider]}</span>
+              <span title={CN_PROVIDERS.find((p) => p.id === askProvider)?.baseUrl}>{tr("Sent to ")}{PROVIDERS[askProvider]}</span>
             ) : (
-              <span>{status?.claude.subscription ? "Using your Claude subscription via Claude Code" : "Using Claude Code"}</span>
+              <span>{status?.claude.subscription ? tr("Using your Claude subscription via Claude Code") : tr("Using Claude Code")}</span>
             )}
           </div>
         )}

@@ -21,6 +21,7 @@ const { createCustomEndpoint } = require("./custom-endpoint.cjs");
 const { guardSession, resolveDestination } = require("./network.cjs");
 const { claudeChildPath, findClaude: lookUpClaude } = require("./claude-path.cjs");
 const { findAgy } = require("./agy-path.cjs");
+const { isZh } = require("./locale.cjs");
 
 const AUTH_ISSUER = "https://auth.openai.com";
 const AUTHORIZE_URL = "https://auth.openai.com/api/accounts/authorize";
@@ -157,14 +158,14 @@ let openIdConfig = null;
 async function getOpenIdConfig() {
   if (openIdConfig) return openIdConfig;
   const response = await net.fetch(`${AUTH_ISSUER}/.well-known/openid-configuration`, { redirect: "error" });
-  if (!response.ok) throw new Error("Couldn't reach OpenAI's sign-in service.");
+  if (!response.ok) throw new Error(isZh() ? "无法连接 OpenAI 登录服务。" : "Couldn't reach OpenAI's sign-in service.");
   const config = await response.json();
   const endpoints = [config.jwks_uri];
   if (config.revocation_endpoint != null) endpoints.push(config.revocation_endpoint);
   for (const value of endpoints) {
     const url = new URL(value);
     if (url.protocol !== "https:" || url.origin !== AUTH_ISSUER || url.username || url.password) {
-      throw new Error("Unexpected sign-in configuration.");
+      throw new Error(isZh() ? "登录配置异常。" : "Unexpected sign-in configuration.");
     }
   }
   openIdConfig = config;
@@ -174,27 +175,27 @@ async function getOpenIdConfig() {
 /** Verifies the ID token's RS256 signature and claims; returns its payload. */
 async function verifyIdToken(idToken, clientId, nonce) {
   const parts = String(idToken).split(".");
-  if (parts.length !== 3) throw new Error("Unexpected sign-in token.");
+  if (parts.length !== 3) throw new Error(isZh() ? "登录令牌异常。" : "Unexpected sign-in token.");
   const [h, p, sig] = parts;
   const header = JSON.parse(Buffer.from(h, "base64url").toString());
   const payload = JSON.parse(Buffer.from(p, "base64url").toString());
   const config = await getOpenIdConfig();
   const jwks = await (await net.fetch(config.jwks_uri, { redirect: "error" })).json();
   const jwk = jwks.keys?.find((k) => k.kid === header.kid);
-  if (!jwk || header.alg !== "RS256") throw new Error("Unexpected sign-in token.");
+  if (!jwk || header.alg !== "RS256") throw new Error(isZh() ? "登录令牌异常。" : "Unexpected sign-in token.");
   const valid = crypto.verify("RSA-SHA256", Buffer.from(`${h}.${p}`), crypto.createPublicKey({ key: jwk, format: "jwk" }), Buffer.from(sig, "base64url"));
   const audience = Array.isArray(payload.aud) ? payload.aud : [payload.aud];
   const authorizedParty = audience.length > 1 ? payload.azp === clientId : payload.azp === undefined || payload.azp === clientId;
   if (!valid || payload.iss !== AUTH_ISSUER || !audience.includes(clientId) || !authorizedParty || payload.nonce !== nonce
     || !Number.isFinite(payload.exp) || payload.exp * 1000 < Date.now()) {
-    throw new Error("The sign-in response couldn't be verified. Please try again.");
+    throw new Error(isZh() ? "无法验证登录响应，请重试。" : "The sign-in response couldn't be verified. Please try again.");
   }
   return payload;
 }
 
 const CALLBACK_PAGE = `<!doctype html><meta charset="utf-8"><title>Folio</title>
 <body style="font:16px system-ui;display:grid;place-items:center;height:90vh;color:#222">
-<p>You can close this tab and return to Folio.</p></body>`;
+<p>${isZh() ? "可以关闭此标签页并返回 Folio。" : "You can close this tab and return to Folio."}</p></body>`;
 
 let signInInProgress = null;
 // The page of the sign-in that is waiting for the browser, kept so it can be opened again.
@@ -224,7 +225,7 @@ async function signInChatGPT() {
           // requests from other local software or web pages can't end the sign-in.
           if (url.pathname !== "/auth/callback" || url.searchParams.get("state") !== state) { res.writeHead(404).end(); return; }
           res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" }).end(CALLBACK_PAGE);
-          if (url.searchParams.get("error")) return reject(new Error(url.searchParams.get("error") === "access_denied" ? "Sign-in was cancelled." : "ChatGPT sign-in failed."));
+          if (url.searchParams.get("error")) return reject(new Error(url.searchParams.get("error") === "access_denied" ? (isZh() ? "已取消登录。" : "Sign-in was cancelled.") : (isZh() ? "ChatGPT 登录失败。" : "ChatGPT sign-in failed.")));
           resolve(url.searchParams);
         } catch {
           // A malformed request line shouldn't be able to take the app down.
@@ -241,14 +242,14 @@ async function signInChatGPT() {
         server.on("error", (error) => {
           // Port 1455 is the documented default; any free loopback port also works.
           if (!fellBack && error.code === "EADDRINUSE") { fellBack = true; server.listen(0, "127.0.0.1", resolve); }
-          else reject(new Error("Couldn't start sign-in."));
+          else reject(new Error(isZh() ? "无法启动登录流程。" : "Couldn't start sign-in."));
         });
         server.listen(1455, "127.0.0.1", resolve);
-        listenTimer = setTimeout(() => reject(new Error("Couldn't start sign-in.")), 5000);
+        listenTimer = setTimeout(() => reject(new Error(isZh() ? "无法启动登录流程。" : "Couldn't start sign-in.")), 5000);
       }).finally(() => clearTimeout(listenTimer));
       const redirectUri = `http://127.0.0.1:${server.address().port}/auth/callback`;
       const timeout = new Promise((_, reject) => {
-        waitTimer = setTimeout(() => reject(new Error("Sign-in timed out. Please try again.")), 5 * 60_000);
+        waitTimer = setTimeout(() => reject(new Error(isZh() ? "登录超时，请重试。" : "Sign-in timed out. Please try again.")), 5 * 60_000);
       });
       timeout.catch(() => {});
 
@@ -271,18 +272,18 @@ async function signInChatGPT() {
       const query = await Promise.race([callback, timeout]);
       signInPage = null; // answered: the page has done its job
       const clientId = host.clientId || query.get("client_id");
-      if (!clientId) throw new Error("ChatGPT didn't finish registering Folio. Please try again.");
+      if (!clientId) throw new Error(isZh() ? "ChatGPT 未完成 Folio 的注册，请重试。" : "ChatGPT didn't finish registering Folio. Please try again.");
       // Keep the issued client ID for every later sign-in on this computer, even if the rest fails.
       if (!host.clientId) saveHost({ ...host, clientId });
       const exchange = await postForm(TOKEN_URL, {
         grant_type: "authorization_code", client_id: clientId, code: query.get("code"), code_verifier: verifier, redirect_uri: redirectUri, resource: API,
       });
-      if (!exchange.ok || !exchange.json?.access_token) throw new Error("ChatGPT sign-in failed. Please try again.");
+      if (!exchange.ok || !exchange.json?.access_token) throw new Error(isZh() ? "ChatGPT 登录失败，请重试。" : "ChatGPT sign-in failed. Please try again.");
       const tokens = exchange.json;
       const claims = await verifyIdToken(tokens.id_token, clientId, nonce);
       const scopes = String(tokens.scope || query.get("scope") || "").split(/[\s+]+/);
       if (!scopes.includes("chatgpt.tokens.use.direct")) {
-        throw new Error("ChatGPT plan usage wasn't granted. Sign in again and allow Folio to use your plan.");
+        throw new Error(isZh() ? "未获得 ChatGPT 套餐使用授权。请重新登录并允许 Folio 使用你的套餐。" : "ChatGPT plan usage wasn't granted. Sign in again and allow Folio to use your plan.");
       }
       await saveSession({
         accessToken: tokens.access_token, refreshToken: tokens.refresh_token, idToken: tokens.id_token,
@@ -300,7 +301,7 @@ async function signInChatGPT() {
 let refreshing = null;
 async function accessToken(force = false) {
   const current = await loadSession();
-  if (!current) throw Object.assign(new Error("Continue with ChatGPT to use your plan in Folio."), { code: "signed_out" });
+  if (!current) throw Object.assign(new Error(isZh() ? "请继续使用 ChatGPT 以在 Folio 中使用你的套餐。" : "Continue with ChatGPT to use your plan in Folio."), { code: "signed_out" });
   if (!force && current.expiresAt - 60_000 > Date.now()) return current.accessToken;
   // Refresh tokens rotate: never run two refreshes at once.
   refreshing ??= (async () => {
@@ -310,14 +311,14 @@ async function accessToken(force = false) {
       const code = result.json?.error;
       if (REFRESH_FAILURES.has(code)) {
         await saveSession(null);
-        throw Object.assign(new Error("Your ChatGPT sign-in has ended. Continue with ChatGPT to reconnect."), { code: "signed_out" });
+        throw Object.assign(new Error(isZh() ? "你的 ChatGPT 登录已结束。请继续使用 ChatGPT 重新连接。" : "Your ChatGPT sign-in has ended. Continue with ChatGPT to reconnect."), { code: "signed_out" });
       }
-      throw new Error("Couldn't refresh your ChatGPT sign-in. Check your connection and try again.");
+      throw new Error(isZh() ? "无法刷新 ChatGPT 登录状态，请检查网络后重试。" : "Couldn't refresh your ChatGPT sign-in. Check your connection and try again.");
     }
     const t = result.json;
     // Signed out while this refresh was in flight: don't bring the session back.
     if (!session || session.refreshToken !== current.refreshToken) {
-      throw Object.assign(new Error("Continue with ChatGPT to use your plan in Folio."), { code: "signed_out" });
+      throw Object.assign(new Error(isZh() ? "请继续使用 ChatGPT 以在 Folio 中使用你的套餐。" : "Continue with ChatGPT to use your plan in Folio."), { code: "signed_out" });
     }
     await saveSession({ ...current, accessToken: t.access_token, refreshToken: t.refresh_token ?? current.refreshToken,
       idToken: t.id_token ?? current.idToken, expiresAt: Date.now() + (t.expires_in ?? 3600) * 1000 });
@@ -353,7 +354,7 @@ async function chatgptStatus() {
 async function chatgptModels() {
   const token = await accessToken();
   const response = await net.fetch(`${API}/models`, { headers: { Authorization: `Bearer ${token}` } });
-  if (!response.ok) throw new Error(`Couldn't load ChatGPT models (${response.status}).`);
+  if (!response.ok) throw new Error(isZh() ? `无法加载 ChatGPT 模型（${response.status}）。` : `Couldn't load ChatGPT models (${response.status}).`);
   const json = await response.json();
   const list = Array.isArray(json.models) ? json.models : Array.isArray(json.data) ? json.data : [];
   return list.filter((m) => m.visibility === undefined || m.visibility === "list")
@@ -396,24 +397,24 @@ async function askChatGPT({ model, document, messages }, emit, signal) {
       else if (event.type === "response.failed" || event.type === "error") {
         throw usageError(event.response?.error?.code ?? event.error?.code ?? event.code ?? "", 0);
       } else if (event.type === "response.incomplete") {
-        throw new Error("The answer was cut short. Try a shorter question or a smaller selection.");
+        throw new Error(isZh() ? "回答被中断，请缩短问题或减小所选范围。" : "The answer was cut short. Try a shorter question or a smaller selection.");
       }
     }
   }
-  if (!completed) throw new Error("The connection to ChatGPT ended early. Please try again.");
+  if (!completed) throw new Error(isZh() ? "与 ChatGPT 的连接提前结束，请重试。" : "The connection to ChatGPT ended early. Please try again.");
 }
 
 function usageError(code, status) {
   if (code === "subscription_sharing_usage_limit_exceeded" || status === 429) {
-    return Object.assign(new Error("You've reached a ChatGPT usage limit."), { code: "usage_limit", link: USAGE_URL });
+    return Object.assign(new Error(isZh() ? "已达到 ChatGPT 用量上限。" : "You've reached a ChatGPT usage limit."), { code: "usage_limit", link: USAGE_URL });
   }
   if (code === "subscription_sharing_usage_unavailable" || status === 503) {
-    return new Error("ChatGPT is temporarily unavailable. Please try again in a moment.");
+    return new Error(isZh() ? "ChatGPT 暂时不可用，请稍后重试。" : "ChatGPT is temporarily unavailable. Please try again in a moment.");
   }
   if (code === "subscription_sharing_invalid_user" || status === 401) {
-    return Object.assign(new Error("ChatGPT couldn't confirm your plan. Continue with ChatGPT to reconnect."), { code: "signed_out" });
+    return Object.assign(new Error(isZh() ? "ChatGPT 无法确认你的套餐。请继续使用 ChatGPT 重新连接。" : "ChatGPT couldn't confirm your plan. Continue with ChatGPT to reconnect."), { code: "signed_out" });
   }
-  return new Error(`ChatGPT couldn't answer${status ? ` (${status})` : ""}. Please try again.`);
+  return new Error(isZh() ? `ChatGPT 无法回答${status ? `（${status}）` : ""}，请重试。` : `ChatGPT couldn't answer${status ? ` (${status})` : ""}. Please try again.`);
 }
 
 // ── Claude Code ────────────────────────────────────────────────────────────────────────────
@@ -491,7 +492,7 @@ function cleanStaleClaudeFolders() {
 
 async function askClaude({ model, document, messages }, emit, signal) {
   const exe = await findClaude();
-  if (!exe) throw new Error("Claude Code isn't installed.");
+  if (!exe) throw new Error(isZh() ? "尚未安装 Claude Code。" : "Claude Code isn't installed.");
   if (signal.aborted) return;
   const prompt = claudePrompt(document, messages);
   // Claude reads and answers from a private working folder with settings, MCP servers, slash commands and tools disabled.
@@ -549,15 +550,15 @@ async function askClaude({ model, document, messages }, emit, signal) {
       signal.removeEventListener("abort", abort);
       cleanup();
       if (signal.aborted) return resolve();
-      if (timedOut) return reject(new Error("Claude took too long to answer. Please try again."));
+      if (timedOut) return reject(new Error(isZh() ? "Claude 回答时间过长，请重试。" : "Claude took too long to answer. Please try again."));
       if (result && !result.is_error) {
         if (!streamed && result.result) emit(result.result);
         return resolve();
       }
       const message = String(result?.result || stderr || "");
-      if (/log ?in|logged in|authenticat/i.test(message)) return reject(new Error("Claude Code isn't signed in. Open a terminal, run `claude`, and sign in with your Claude account."));
-      if (/limit|usage/i.test(message)) return reject(Object.assign(new Error("You've reached your Claude usage limit. " + message.split("\n")[0]), { code: "usage_limit" }));
-      reject(new Error(message.split("\n")[0] || "Claude Code couldn't answer."));
+      if (/log ?in|logged in|authenticat/i.test(message)) return reject(new Error(isZh() ? "Claude Code 尚未登录。请打开终端运行 `claude`，并用你的 Claude 账户登录。" : "Claude Code isn't signed in. Open a terminal, run `claude`, and sign in with your Claude account."));
+      if (/limit|usage/i.test(message)) return reject(Object.assign(new Error((isZh() ? "已达到 Claude 用量上限。" : "You've reached your Claude usage limit. ") + message.split("\n")[0]), { code: "usage_limit" }));
+      reject(new Error(message.split("\n")[0] || (isZh() ? "Claude Code 无法回答。" : "Claude Code couldn't answer.")));
     });
     child.stdin.end(prompt.input);
   });
@@ -593,56 +594,56 @@ function register(handle, send, { confirmLocal } = {}) {
       if (action === "save") await openRouter.save(key);
       else if (action === "remove") await openRouter.remove();
       else if (action === "check") await openRouter.check();
-      else throw new Error("Unknown key action.");
+      else throw new Error(isZh() ? "未知的操作。" : "Unknown key action.");
       return { ok: true, configured: openRouter.status().configured };
     } catch (error) { return { ok: false, error: error.message }; }
   });
   handle("folio:ai-router-models", async () => {
     try { return { ok: true, models: await openRouter.models() }; }
-    catch { return { ok: false, error: "Couldn't load OpenRouter models. Check your key and connection, or enter a model ID." }; }
+    catch { return { ok: false, error: isZh() ? "无法加载 OpenRouter 模型，请检查密钥和连接，或手动输入模型 ID。" : "Couldn't load OpenRouter models. Check your key and connection, or enter a model ID." }; }
   });
   handle("folio:ai-gemini-key", async (_event, action, key) => {
     try {
       if (action === "save") await gemini.save(key);
       else if (action === "remove") await gemini.remove();
       else if (action === "check") await gemini.check();
-      else throw new Error("Unknown key action.");
+      else throw new Error(isZh() ? "未知的操作。" : "Unknown key action.");
       return { ok: true, configured: gemini.status().configured };
     } catch (error) { return { ok: false, error: error.message }; }
   });
   handle("folio:ai-gemini-models", async () => {
     try { return { ok: true, models: await gemini.models() }; }
-    catch { return { ok: false, error: "Couldn't load Gemini models. Check your key and connection, or enter a model ID." }; }
+    catch { return { ok: false, error: isZh() ? "无法加载 Gemini 模型，请检查密钥和连接，或手动输入模型 ID。" : "Couldn't load Gemini models. Check your key and connection, or enter a model ID." }; }
   });
   handle("folio:ai-custom-endpoint", async (_event, action, input) => {
     try {
       if (action === "save") await customEndpoint.save(input);
       else if (action === "remove") await customEndpoint.remove();
       else if (action === "check") await customEndpoint.check();
-      else throw new Error("Unknown endpoint action.");
+      else throw new Error(isZh() ? "未知的端点操作。" : "Unknown endpoint action.");
       return { ok: true, status: customEndpoint.status() };
     } catch (error) { return { ok: false, error: error.message }; }
   });
   handle("folio:ai-custom-models", async () => {
     try { return { ok: true, models: await customEndpoint.models() }; }
-    catch (error) { return { ok: false, error: error.message + " You can still enter a model ID." }; }
+    catch (error) { return { ok: false, error: error.message + (isZh() ? " 你仍可手动输入模型 ID。" : " You can still enter a model ID.") }; }
   });
   handle("folio:ai-cn-endpoint", async (_event, action, provider, input) => {
     const endpoint = cnEndpoint(provider);
-    if (!endpoint) return { ok: false, error: "Unknown provider." };
+    if (!endpoint) return { ok: false, error: isZh() ? "未知的供应商。" : "Unknown provider." };
     try {
       if (action === "save") await endpoint.save(input);
       else if (action === "remove") await endpoint.remove();
       else if (action === "check") await endpoint.check();
-      else throw new Error("Unknown key action.");
+      else throw new Error(isZh() ? "未知的操作。" : "Unknown key action.");
       return { ok: true, status: endpoint.status() };
     } catch (error) { return { ok: false, error: error.message }; }
   });
   handle("folio:ai-cn-models", async (_event, provider) => {
     const endpoint = cnEndpoint(provider);
-    if (!endpoint) return { ok: false, error: "Unknown provider." };
+    if (!endpoint) return { ok: false, error: isZh() ? "未知的供应商。" : "Unknown provider." };
     try { return { ok: true, models: await endpoint.models() }; }
-    catch (error) { return { ok: false, error: error.message + " You can still enter a model ID." }; }
+    catch (error) { return { ok: false, error: error.message + (isZh() ? " 你仍可手动输入模型 ID。" : " You can still enter a model ID.") }; }
   });
   // Whole-sentence translation reuses the provider the person already connected for Ask AI.
   // It is a one-shot IPC (not the streaming chat channel), so translating never occupies a
@@ -650,12 +651,12 @@ function register(handle, send, { confirmLocal } = {}) {
   handle("folio:ai-translate", async (_event, req) => {
     if (!req || typeof req.text !== "string" || !req.text.trim() || req.text.length > 8000
       || typeof req.provider !== "string" || typeof req.model !== "string" || !req.model.trim()) {
-      throw new Error("Invalid translation request.");
+      throw new Error(isZh() ? "翻译请求无效。" : "Invalid translation request.");
     }
     const ask = { chatgpt: askChatGPT, claude: askClaude, agy: agy.ask, gemini: gemini.ask,
       openrouter: openRouter.ask, custom: customEndpoint.ask,
       ...Object.fromEntries(CN_IDS.map((id) => [id, cnEndpoints[id].ask])) }[req.provider];
-    if (!ask) throw new Error("Unknown AI provider.");
+    if (!ask) throw new Error(isZh() ? "未知的 AI 供应商。" : "Unknown AI provider.");
     const prompt = "You are a translator. Translate the English text inside <text> tags into natural, "
       + "fluent Simplified Chinese. Output ONLY the Chinese translation: no explanation, no notes, "
       + "no repetition of the English.\n\n<text>\n" + req.text + "\n</text>";
@@ -668,10 +669,10 @@ function register(handle, send, { confirmLocal } = {}) {
         messages: [{ role: "user", content: prompt }] },
         (chunk) => { output += chunk; }, controller.signal);
     } catch (error) {
-      throw new Error(`Translation failed: ${error.message || error}`);
+      throw new Error(isZh() ? `翻译失败：${error.message || error}` : `Translation failed: ${error.message || error}`);
     } finally { clearTimeout(timer); }
     const translation = output.trim().replace(/^["'「]|["'」]$/g, "");
-    if (!translation) throw new Error("The AI returned an empty translation.");
+    if (!translation) throw new Error(isZh() ? "AI 返回了空译文。" : "The AI returned an empty translation.");
     return { ok: true, translation };
   });
   // M8: sentence-structure analysis. Reuses the connected provider but returns a structural
@@ -680,12 +681,12 @@ function register(handle, send, { confirmLocal } = {}) {
   handle("folio:ai-analyze", async (_event, req) => {
     if (!req || typeof req.text !== "string" || !req.text.trim() || req.text.length > 8000
       || typeof req.provider !== "string" || typeof req.model !== "string" || !req.model.trim()) {
-      throw new Error("Invalid analysis request.");
+      throw new Error(isZh() ? "分析请求无效。" : "Invalid analysis request.");
     }
     const ask = { chatgpt: askChatGPT, claude: askClaude, agy: agy.ask, gemini: gemini.ask,
       openrouter: openRouter.ask, custom: customEndpoint.ask,
       ...Object.fromEntries(CN_IDS.map((id) => [id, cnEndpoints[id].ask])) }[req.provider];
-    if (!ask) throw new Error("Unknown AI provider.");
+    if (!ask) throw new Error(isZh() ? "未知的 AI 供应商。" : "Unknown AI provider.");
     const prompt = "You are an expert English grammarian teaching Chinese readers. Analyze the "
       + "sentence structure of the English text inside <text> tags. Reply in Simplified Chinese "
       + "using compact Markdown with these parts:\n"
@@ -704,10 +705,10 @@ function register(handle, send, { confirmLocal } = {}) {
         messages: [{ role: "user", content: prompt }] },
         (chunk) => { output += chunk; }, controller.signal);
     } catch (error) {
-      throw new Error(`Analysis failed: ${error.message || error}`);
+      throw new Error(isZh() ? `分析失败：${error.message || error}` : `Analysis failed: ${error.message || error}`);
     } finally { clearTimeout(timer); }
     const analysis = output.trim();
-    if (!analysis) throw new Error("The AI returned an empty analysis.");
+    if (!analysis) throw new Error(isZh() ? "AI 返回了空的分析结果。" : "The AI returned an empty analysis.");
     return { ok: true, analysis };
   });
   // S7 Draft Studio: one-shot writing check. Returns structured Chinese hints only —
@@ -715,17 +716,20 @@ function register(handle, send, { confirmLocal } = {}) {
   handle("folio:ai-check-writing", async (_event, req) => {
     if (!req || typeof req.text !== "string" || !req.text.trim() || req.text.length > 20000
       || typeof req.provider !== "string" || typeof req.model !== "string" || !req.model.trim()) {
-      throw new Error("Invalid writing-check request.");
+      throw new Error(isZh() ? "写作检查请求无效。" : "Invalid writing-check request.");
     }
     const ask = { chatgpt: askChatGPT, claude: askClaude, agy: agy.ask, gemini: gemini.ask,
       openrouter: openRouter.ask, custom: customEndpoint.ask,
       ...Object.fromEntries(CN_IDS.map((id) => [id, cnEndpoints[id].ask])) }[req.provider];
-    if (!ask) throw new Error("Unknown AI provider.");
+    if (!ask) throw new Error(isZh() ? "未知的 AI 供应商。" : "Unknown AI provider.");
     const prompt = "You are an English writing coach for Chinese learners. Review the English "
-      + "draft inside <text> tags for STRUCTURE, WORD CHOICE and GRAMMAR. Return ONLY a JSON array "
-      + "(no markdown fence, no prose) with at most 20 objects: "
-      + '{"sentence":"exact sentence from the draft","type":"structure|word|grammar","suggestion":"brief Chinese advice"}. '
-      + "Do not rewrite the whole essay and do not invent sentences not present in the draft.\n\n"
+      + "draft inside <text> tags for STRUCTURE, WORD CHOICE, GRAMMAR, SPELLING and VERB TENSE. "
+      + "Pay special attention to misspelled words and wrong/ inconsistent verb tenses. "
+      + "Return ONLY a JSON array (no markdown fence, no prose) with at most 20 objects: "
+      + '{"sentence":"exact sentence from the draft","type":"structure|word|grammar|spelling|tense","suggestion":"brief Chinese advice"}. '
+      + "For type=spelling, the suggestion MUST state the correct spelling, e.g. 拼写错误：\"recieve\" 应为 \"receive\". "
+      + "For type=tense, the suggestion MUST state the correct tense/form, e.g. 时态错误：\"He go\" 应为 \"He goes\"（一般现在时第三人称单数）. "
+      + "Quote the exact wrong word and give the correct form. Do not rewrite the whole essay and do not invent sentences not present in the draft.\n\n"
       + "<text>\n" + req.text + "\n</text>";
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 90_000);
@@ -736,9 +740,9 @@ function register(handle, send, { confirmLocal } = {}) {
         messages: [{ role: "user", content: prompt }] },
         (chunk) => { output += chunk; }, controller.signal);
     } catch (error) {
-      throw new Error(`Writing check failed: ${error.message || error}`);
+      throw new Error(isZh() ? `写作检查失败：${error.message || error}` : `Writing check failed: ${error.message || error}`);
     } finally { clearTimeout(timer); }
-    if (!output.trim()) throw new Error("The AI returned an empty writing check.");
+    if (!output.trim()) throw new Error(isZh() ? "AI 返回了空的写作检查结果。" : "The AI returned an empty writing check.");
     return { ok: true, result: output.trim() };
   });
   // S7 FR-49: manual essay scoring. Word counts are computed locally; this channel only
@@ -746,12 +750,12 @@ function register(handle, send, { confirmLocal } = {}) {
   handle("folio:ai-score-writing", async (_event, req) => {
     if (!req || typeof req.text !== "string" || !req.text.trim() || req.text.length > 20000
       || typeof req.provider !== "string" || typeof req.model !== "string" || !req.model.trim()) {
-      throw new Error("Invalid writing-score request.");
+      throw new Error(isZh() ? "作文评分请求无效。" : "Invalid writing-score request.");
     }
     const ask = { chatgpt: askChatGPT, claude: askClaude, agy: agy.ask, gemini: gemini.ask,
       openrouter: openRouter.ask, custom: customEndpoint.ask,
       ...Object.fromEntries(CN_IDS.map((id) => [id, cnEndpoints[id].ask])) }[req.provider];
-    if (!ask) throw new Error("Unknown AI provider.");
+    if (!ask) throw new Error(isZh() ? "未知的 AI 供应商。" : "Unknown AI provider.");
     const prompt = "You are an English essay grader for Chinese learners. Score the draft inside "
       + "<text> tags on four dimensions: structure, word choice, grammar, and length appropriateness. "
       + "Return ONLY one JSON object (no markdown fence, no prose) with integer 0-100 fields "
@@ -766,9 +770,9 @@ function register(handle, send, { confirmLocal } = {}) {
         messages: [{ role: "user", content: prompt }] },
         (chunk) => { output += chunk; }, controller.signal);
     } catch (error) {
-      throw new Error(`Writing score failed: ${error.message || error}`);
+      throw new Error(isZh() ? `作文评分失败：${error.message || error}` : `Writing score failed: ${error.message || error}`);
     } finally { clearTimeout(timer); }
-    if (!output.trim()) throw new Error("The AI returned an empty writing score.");
+    if (!output.trim()) throw new Error(isZh() ? "AI 返回了空的评分结果。" : "The AI returned an empty writing score.");
     return { ok: true, result: output.trim() };
   });
   handle("folio:ai-chatgpt-signin", async () => {
@@ -793,8 +797,8 @@ function register(handle, send, { confirmLocal } = {}) {
     return agy.status(true);
   });
   handle("folio:ai-ask", (_event, req) => {
-    if (!validRequest(req) || active.has(req.id)) throw new Error("Invalid request");
-    if (active.size >= MAX_ACTIVE) throw new Error("Another answer is still in progress.");
+    if (!validRequest(req) || active.has(req.id)) throw new Error(isZh() ? "请求无效" : "Invalid request");
+    if (active.size >= MAX_ACTIVE) throw new Error(isZh() ? "另一个回答仍在进行中。" : "Another answer is still in progress.");
     const controller = new AbortController();
     active.set(req.id, controller);
     const emit = (text) => send("folio:ai-event", { id: req.id, type: "delta", text });
@@ -806,7 +810,7 @@ function register(handle, send, { confirmLocal } = {}) {
     Promise.resolve(ask({ model: req.model, document: { name, text, truncated, recognized }, messages }, emit, controller.signal))
       .then(() => send("folio:ai-event", { id: req.id, type: "done" }))
       .catch((e) => send("folio:ai-event", controller.signal.aborted ? { id: req.id, type: "done" }
-        : { id: req.id, type: "error", message: e.message || "Something went wrong.", code: e.code ?? "", link: e.link ?? "" }))
+        : { id: req.id, type: "error", message: e.message || (isZh() ? "出错了。" : "Something went wrong."), code: e.code ?? "", link: e.link ?? "" }))
       .finally(() => active.delete(req.id));
     return true;
   });

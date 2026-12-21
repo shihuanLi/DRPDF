@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, type IconName } from "./icons";
+import { useT } from "./i18n";
 
 const PRESETS: { value: string; label: string; icon?: IconName }[] = [
   { value: "auto", label: "Automatic" },
@@ -19,6 +20,7 @@ export function ZoomMenu({
   spread: boolean;
   onToggleSpread: () => void;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -36,7 +38,7 @@ export function ZoomMenu({
 
   return (
     <div className="zoom" ref={ref}>
-      <button className="zoom-value" onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} title="Zoom">
+      <button className="zoom-value" onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} title={t("Zoom")}>
         {Math.round(scale * 100)}%
       </button>
       {open && (
@@ -44,7 +46,7 @@ export function ZoomMenu({
           {PRESETS.map((p) => (
             <button key={p.value} role="menuitem" onClick={() => pick(p.value)}>
               {p.icon ? <Icon name={p.icon} size={15} /> : <span className="menu-spacer" />}
-              {p.label}
+              {t(p.label)}
             </button>
           ))}
           <hr />
@@ -58,7 +60,7 @@ export function ZoomMenu({
             }}
           >
             <Icon name="book" size={15} />
-            Two-page view
+            {t("Two-page view")}
             <kbd className="menu-kbd">2</kbd>
           </button>
           <hr />

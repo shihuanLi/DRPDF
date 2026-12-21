@@ -226,7 +226,7 @@ export function SentenceCard({ source, result, loading, onClose, onSave, aiTrans
         </details>
         <details className="sc-gloss-details">
           <summary>{t("Word-by-word glossary (offline)")}</summary>
-          {loading && <div className="wc-muted">{t("Generating offline gloss")}</div>}
+          {loading && <div className="wc-muted">{t("Generate offline gloss")}</div>}
           {result && result.glosses.length > 0 && (
             <div className="sc-glosses">
               {result.glosses.slice(0, 12).map((g, i) => (

@@ -1,0 +1,136 @@
+{
+  "pass": 17,
+  "total": 17,
+  "results": [
+    {
+      "name": "clicked zh language option",
+      "ok": true,
+      "detail": {
+        "switched": true
+      }
+    },
+    {
+      "name": "zh general contains pdf dark mode",
+      "ok": true,
+      "detail": {
+        "needle": "PDF 深色模式",
+        "found": true
+      }
+    },
+    {
+      "name": "zh general contains language label",
+      "ok": true,
+      "detail": {
+        "needle": "界面语言",
+        "found": true
+      }
+    },
+    {
+      "name": "zh general contains about section",
+      "ok": true,
+      "detail": {
+        "needle": "关于",
+        "found": true
+      }
+    },
+    {
+      "name": "zh general contains updater summary zh",
+      "ok": true,
+      "detail": {
+        "needle": "此版本不会自动更新",
+        "found": true
+      }
+    },
+    {
+      "name": "zh general contains changelog button",
+      "ok": true,
+      "detail": {
+        "needle": "查看更新日志",
+        "found": true
+      }
+    },
+    {
+      "name": "no English leftover in general tab",
+      "ok": true,
+      "detail": {
+        "leftovers": []
+      }
+    },
+    {
+      "name": "zh storage contains storage section data",
+      "ok": true,
+      "detail": {
+        "needle": "文档",
+        "found": true
+      }
+    },
+    {
+      "name": "no English leftover in storage tab",
+      "ok": true,
+      "detail": {
+        "leftovers": []
+      }
+    },
+    {
+      "name": "zh ask-ai contains provider label",
+      "ok": true,
+      "detail": {
+        "needle": "供应商",
+        "found": true
+      }
+    },
+    {
+      "name": "zh ask-ai contains chatgpt card",
+      "ok": true,
+      "detail": {
+        "needle": "ChatGPT",
+        "found": true
+      }
+    },
+    {
+      "name": "no English leftover in ask-ai tab",
+      "ok": true,
+      "detail": {
+        "leftovers": []
+      }
+    },
+    {
+      "name": "settings shows base version",
+      "ok": true,
+      "detail": {
+        "hasBaseVersion": true
+      }
+    },
+    {
+      "name": "settings shows custom build label",
+      "ok": true,
+      "detail": {
+        "found": true
+      }
+    },
+    {
+      "name": "settings shows zh custom build label",
+      "ok": true,
+      "detail": {
+        "found": true
+      }
+    },
+    {
+      "name": "locale mirrored to main process",
+      "ok": true,
+      "detail": {
+        "value": {
+          "locale": "zh"
+        }
+      }
+    },
+    {
+      "name": "no renderer page errors",
+      "ok": true,
+      "detail": {
+        "errors": []
+      }
+    }
+  ],
+  "errors": []
+}

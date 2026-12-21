@@ -1,0 +1,13 @@
+{
+  "Checking for updates…": "正在检查更新…",
+  "Downloading ": "正在下载 ",
+  "Version ": "版本 ",
+  "is ready to install.": "已准备好安装。",
+  "Folio ": "Folio ",
+  "is available to download.": "可供下载。",
+  "You're up to date.": "已是最新版本。",
+  "Couldn't check for updates. ": "无法检查更新。",
+  "Try again.": "请重试。",
+  "Updates arrive with your system's software updates (apt).": "更新将随系统软件更新一起提供（apt）。",
+  "This copy doesn't update itself.": "此版本不会自动更新。"
+}

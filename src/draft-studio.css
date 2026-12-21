@@ -85,6 +85,8 @@
 .draft-tag { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10px; background: #e8eefc; color: #174ea6; }
 .draft-tag.word { background: #f3e8fd; color: #7627bb; }
 .draft-tag.grammar { background: #fdecea; color: #b3261e; }
+.draft-tag.spelling { background: #fff4e5; color: #b06000; }
+.draft-tag.tense { background: #e6f4ea; color: #1e7e34; }
 .draft-translation { padding: 10px; border-radius: 8px; background: var(--bg); color: var(--text); font-size: 12.5px; line-height: 1.75; white-space: pre-wrap; }
 .draft-score { display: grid; grid-template-columns: auto 1fr; gap: 8px 14px; align-items: center; }
 .draft-score > strong { font-size: 30px; color: var(--accent); }

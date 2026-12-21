@@ -201,7 +201,7 @@ export default function DraftStudio({ active, onBack }: Props) {
   async function runCheck() {
     if (!selectedId || !body.trim() || busy) return;
     setBusy("check");
-    setStatus(t("Checking structure, word choice and grammar…"));
+    setStatus(t("Checking structure, word choice, grammar, spelling and tense…"));
     try {
       const parsed = parseCheckResponse(await aiCheckDraft(body));
       const saved = await saveDraftChecks(selectedId, parsed);
@@ -356,7 +356,7 @@ export default function DraftStudio({ active, onBack }: Props) {
 
         <section className="draft-block">
           <h3>{t("Writing checks")} <small>{t("hints only · never rewrites the draft")}</small></h3>
-          {checks.length === 0 && <p className="draft-empty">{t("Click Check writing to see structure, word choice and grammar hints.")}</p>}
+          {checks.length === 0 && <p className="draft-empty">{t("Click Check writing to see structure, word choice, grammar, spelling and tense hints.")}</p>}
           {checks.map((check) => (
             <div className="draft-check" key={check.id} data-testid="draft-check-item">
               <div><span className={`draft-tag ${check.type}`}>{t(check.type)}</span> <b>{check.sentence}</b></div>
