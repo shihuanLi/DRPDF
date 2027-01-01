@@ -1,21 +1,22 @@
-// Folio fork version identity.
+// DRPDF version identity.
 //
-// There are three layers, kept deliberately separate:
-//   1. Base version  — the upstream Folio version reported by app.getVersion()
-//                      (package.json `version`). Changing it would confuse the
-//                      electron-updater version comparison, so it stays as-is.
-//   2. Custom build  — this fork's local milestone (M1..M13). Shown next to the
-//                      base version so the user can see *their* build.
-//   3. Product name  — intentionally not branded here; the public product name
-//                      is still pending the user's decision (see 产品文档/01).
+// DRPDF runs on its own independent version line (APP_VERSION, single source of truth is
+// package.json `version`, starting at 1.0.1). Upstream Folio's version is only the
+// architecture baseline shown as "Architecture source" — it is never the app version.
 //
-// Both AboutDialog and Welcome read from here so the version is consistent.
+// CUSTOM_MILESTONE / CUSTOM_BUILD_DATE are retained only for internal milestone reference
+// and the custom changelog, not as a version label in the UI.
 
-export const CUSTOM_MILESTONE = "M13";
-export const CUSTOM_BUILD_DATE = "2026-12-21";
-export const CUSTOM_BUILD_LABEL = `${CUSTOM_MILESTONE} (${CUSTOM_BUILD_DATE})`;
+import { version as appVersion } from "../package.json";
 
-/** The version string shown to the user: base + custom build marker. */
-export function displayVersion(base: string | undefined): string {
-  return `${base || ""} · ${CUSTOM_BUILD_LABEL}`.trim();
-}
+/** DRPDF's own software version, read directly from package.json. */
+export const APP_VERSION: string = appVersion;
+
+/** Architecture baseline borrowed from upstream Folio — display only, unrelated to APP_VERSION. */
+export const ARCH_BASE_NAME = "Folio";
+export const ARCH_BASE_VERSION = "1.17.0";
+export const ARCH_BASE_LABEL = `${ARCH_BASE_NAME} ${ARCH_BASE_VERSION}`;
+
+/** Last development milestone reference (not shown as a version label). */
+export const CUSTOM_MILESTONE = "M26";
+export const CUSTOM_BUILD_DATE = "2026-12-28";

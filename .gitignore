@@ -7,3 +7,7 @@ release-test
 release-*/
 dev-app-update.yml
 public/ocr
+# QA / verification artifacts (not part of the shipped app)
+dist-qa-*/
+qa-*/
+qa-logo-preview.png

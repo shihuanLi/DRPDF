@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { csp } from "./electron/csp.cjs";
@@ -22,5 +23,12 @@ export default defineConfig({
     license: true,
     // pdf.js alone is ~800 KB minified; it is one library and can't usefully be split further.
     chunkSizeWarningLimit: 1200,
+    // M14/T04: the fullscreen screenshot overlay is a second entry point served from app://folio/.
+    rollupOptions: {
+      input: {
+        main: resolve(process.cwd(), "index.html"),
+        screenshot: resolve(process.cwd(), "screenshot.html"),
+      },
+    },
   },
 });

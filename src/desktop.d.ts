@@ -33,6 +33,16 @@ interface FolioDesktop {
   /** Opens the releases page (macOS, where updates are downloaded manually). */
   openDownload(): Promise<void>;
   downloadOcrModel(code: string): Promise<Uint8Array<ArrayBuffer>>;
+  /** M14/T04+T05: screenshot overlay bridge. */
+  captureScreen(): Promise<boolean>;
+  /** M24: rebind the global screenshot shortcut (Electron accelerator). */
+  setScreenshotShortcut?(accelerator: string): Promise<boolean>;
+  onScreenshotResult(callback: (dataUrl: string) => void): () => void;
+  onScreenshotRequest(callback: () => void): () => void;
+  closeScreenshot(): void;
+  /** M17: close the overlay and reveal Ask AI settings in the main window. */
+  openAiSettings?(): Promise<void>;
+  onOpenAiSettings?(callback: () => void): () => void;
   openInstallation(): Promise<string>;
   setTheme(theme: string): void;
   /** Mirror the renderer UI language into the main process for native dialog text. */
@@ -48,6 +58,13 @@ interface FolioDesktop {
     lookup(word: string): Promise<DictionaryLookup>;
     translate(text: string): Promise<DictionaryTranslation>;
     status(): Promise<{ ok: boolean; error: string | null; engine: string; entries: number }>;
+  };
+  /** Draft Studio offline spellcheck (ECDICT word Set in main process). */
+  spellcheck(words: string[]): Promise<{ ready: boolean; misspelled: Record<string, string[]>; error: string | null }>;
+  spellcheckStatus(): Promise<{ ready: boolean; building: boolean; error: string | null }>;
+  draftExport: {
+    docx(payload: { title: string; data: Uint8Array }): Promise<{ ok: boolean; path?: string; canceled?: boolean; error?: string }>;
+    pdf(payload: { title: string; html: string }): Promise<{ ok: boolean; path?: string; canceled?: boolean; error?: string }>;
   };
 }
 

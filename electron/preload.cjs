@@ -1,6 +1,11 @@
 // Minimal bridge between the Folio page and the desktop shell.
 const { contextBridge, ipcRenderer, webUtils } = require("electron");
 
+// M14/T04: the main process sends the screenshot on ready-to-show, which can happen before the
+// overlay's React tree mounts. Cache the last image here so a later subscriber still gets it.
+let lastScreenshot = null;
+ipcRenderer.on("folio:screenshot-result", (_e, dataUrl) => { lastScreenshot = dataUrl; });
+
 contextBridge.exposeInMainWorld("folioDesktop", {
   getPrinters: () => ipcRenderer.invoke("folio:printers"),
   printSheets: (job) => ipcRenderer.invoke("folio:print-sheets", job),
@@ -39,6 +44,29 @@ contextBridge.exposeInMainWorld("folioDesktop", {
   defaultPaper: process.argv.includes("--folio-paper=A4") ? "A4" : "Letter",
   openDownload: () => ipcRenderer.invoke("folio:open-download"),
   downloadOcrModel: (code) => ipcRenderer.invoke("folio:download-ocr-model", code),
+  /** M14/T04+T05: screenshot overlay bridge. */
+  captureScreen: () => ipcRenderer.invoke("folio:capture-screen"),
+  /** M24: rebind the global screenshot shortcut. */
+  setScreenshotShortcut: (accelerator) => ipcRenderer.invoke("folio:set-screenshot-shortcut", accelerator),
+  onScreenshotResult(callback) {
+    const listener = (_e, dataUrl) => callback(dataUrl);
+    ipcRenderer.on("folio:screenshot-result", listener);
+    if (lastScreenshot) callback(lastScreenshot);
+    return () => ipcRenderer.removeListener("folio:screenshot-result", listener);
+  },
+  onScreenshotRequest(callback) {
+    const listener = () => callback();
+    ipcRenderer.on("folio:screenshot-request", listener);
+    return () => ipcRenderer.removeListener("folio:screenshot-request", listener);
+  },
+  closeScreenshot: () => ipcRenderer.send("folio:screenshot-done"),
+  /** M17: from the overlay's "connect AI" entry, close the overlay and open Ask AI settings in the main window. */
+  openAiSettings: () => ipcRenderer.invoke("folio:open-ai-settings"),
+  onOpenAiSettings(callback) {
+    const listener = () => callback();
+    ipcRenderer.on("folio:open-ai-settings", listener);
+    return () => ipcRenderer.removeListener("folio:open-ai-settings", listener);
+  },
   /** Offline dictionary (FR-05 / FR-06 / FR-34). Runs in the main process so the index stays out of the page. */
   dictionary: {
     lookup: (word) => ipcRenderer.invoke("folio:dictionary-lookup", word),
@@ -57,6 +85,13 @@ contextBridge.exposeInMainWorld("folioDesktop", {
   },
   cancelFetchPdf: (id) => ipcRenderer.invoke("folio:cancel-fetch-pdf", id),
   getAppInfo: () => ipcRenderer.invoke("folio:app-info"),
+  /** Draft Studio offline spellcheck (ECDICT Set in main process) and file exports. */
+  spellcheck: (words) => ipcRenderer.invoke("folio:spellcheck-words", { words }),
+  spellcheckStatus: () => ipcRenderer.invoke("folio:spellcheck-status"),
+  draftExport: {
+    docx: (payload) => ipcRenderer.invoke("folio:draft-export-docx", payload),
+    pdf: (payload) => ipcRenderer.invoke("folio:draft-export-pdf", payload),
+  },
   /** Mirror the renderer UI language into the main process for native dialog text. */
   setLocale: (locale) => ipcRenderer.send("folio:set-locale", locale),
   openInstallation: () => ipcRenderer.invoke("folio:open-installation"),

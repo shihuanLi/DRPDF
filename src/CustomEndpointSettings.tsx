@@ -31,7 +31,7 @@ export function CustomEndpointSettings({ ai, status, onStatus }: { ai: FolioAi; 
     finally { setBusy(false); }
   };
   return <div className="router-settings">
-    <p className="settings-hint">{t("Use any server that accepts OpenAI-style Chat Completions: a provider's API, a company gateway, or a model running on this computer. Addresses must use https, except on this computer or your local network, where Folio asks first. When you ask, that server receives the text you ask about and the conversation. Its own terms and billing apply.")}</p>
+    <p className="settings-hint">{t("Use any server that accepts OpenAI-style Chat Completions: a provider's API, a company gateway, or a model running on this computer. Addresses must use https, except on this computer or your local network, where DRPDF asks first. When you ask, that server receives the text you ask about and the conversation. Its own terms and billing apply.")}</p>
     {status.configured && !editing ? <div className="settings-row">
       <div className="settings-label"><span>{t("Endpoint")}</span><small title={status.baseUrl}>{status.baseUrl}{status.hasKey ? " · " + t("key stored securely on this device") : ""}</small></div>
       <button className="link small" disabled={busy} onClick={() => { setEditing(true); setNotice(""); setError(""); }}>{t("Change endpoint")}</button>

@@ -1,6 +1,7 @@
 import { Fragment, useState, type ReactNode } from "react";
 import { Modal } from "./Dialogs";
 import { releases, type Release } from "./releaseNotes";
+import { customReleases } from "./customChangelog";
 import { useT } from "./i18n";
 
 // **bold** and `code` are the only inline styles the changelog uses.
@@ -26,12 +27,12 @@ export function ChangelogDialog({ upgradeNotes, onClose }: { upgradeNotes?: Rele
       <div className="changelog">
         {upgradeNotes ? upgradeNotes.map((r) => (
           <section key={r.version}>
-            <h3>Folio {r.version}</h3>
+            <h3>DRPDF {r.version}</h3>
             <ChangeList release={r} />
           </section>
         )) : releases.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE).map((r, i) => (
           <details key={r.version} open={i === 0}>
-            <summary>Folio {r.version}</summary>
+            <summary>DRPDF {r.version}</summary>
             <ChangeList release={r} />
           </details>
         ))}
@@ -47,6 +48,27 @@ export function ChangelogDialog({ upgradeNotes, onClose }: { upgradeNotes?: Rele
         </nav>
         <a href="https://github.com/Forward-Future/folio-releases/releases" target="_blank" rel="noreferrer">{t("View releases on GitHub")}</a>
       </footer>}
+    </Modal>
+  );
+}
+
+/** M18: DRPDF milestone changelog (M1..M18), opened from About DRPDF and Settings. */
+export function CustomChangelogDialog({ onClose }: { onClose: () => void }) {
+  const t = useT();
+  return (
+    <Modal title={t("Custom version history")} onClose={onClose}>
+      <div className="changelog">
+        {customReleases.map((release, i) => (
+          <details key={release.milestone} open={i === 0}>
+            <summary>{release.version ? `DRPDF ${release.version} · ${release.milestone} (${release.date}) — ${release.title}` : `DRPDF ${release.milestone} (${release.date}) — ${release.title}`}</summary>
+            <ul>{release.items.map((item, j) => <li key={j}>{item}</li>)}</ul>
+          </details>
+        ))}
+      </div>
+      <footer className="history-footer version-history-footer">
+        <span>{t("DRPDF versions increment independently from 1.0.1 (currently 1.0.8); architecture source Folio 1.17.0. M1-M17 were pre-release development milestones, M18 version independence, and M19+ new feature iterations.")}</span>
+        <button className="btn primary" autoFocus onClick={onClose}>{t("Done")}</button>
+      </footer>
     </Modal>
   );
 }

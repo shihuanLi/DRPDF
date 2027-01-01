@@ -59,7 +59,7 @@ export function ImageMenu({ x, y, stageWidth, href, onView, onOpen }: {
   return (
     <div className="selection-popover" role="toolbar" aria-label={t("Image")} style={{ left, top: Math.max(8, y - 54) }}>
       <div className="pop-row">
-        <button className="pop-btn" onClick={onView} title={t("View larger in Folio")}>
+        <button className="pop-btn" onClick={onView} title={t("View larger in DRPDF")}>
           <Icon name="expand" size={15} /> {t("View larger")}
         </button>
         {href && (

@@ -27,6 +27,7 @@ import { MarkupController, type Mark, type MarkupState } from "./markup";
 import { HighlightMenu, NoteBox, SelectionPopover, useTextSelection, type SelectionInfo } from "./Selection";
 import { WordCard, SentenceCard } from "./WordCard";
 import { useWordLookup } from "./useWordLookup";
+import { usePdfSpeech } from "./pdfSpeech";
 import { translateSentence, type SentenceTranslation, type WordCardData } from "./dictionary";
 import { aiTranslate, aiTranslationReady, aiAnalyzeSentence } from "./aiTranslate";
 import { NotesPanel } from "./NotesPanel";
@@ -62,7 +63,7 @@ import { ContentEditor, type ContentEditorHandle, type NextSelection } from "./C
 import { VersionHistoryPanel } from "./VersionHistoryPanel";
 import { saveVersion, type PdfChange } from "./versionHistory";
 import { SettingsDialog } from "./SettingsDialog";
-import { ChangelogDialog } from "./ChangelogDialog";
+import { ChangelogDialog, CustomChangelogDialog } from "./ChangelogDialog";
 import { PrintDialog } from "./PrintDialog";
 import type { Release } from "./releaseNotes";
 import { detectSignatureTargets, enableSignatureEditing, placeSignature, rememberSignature, uncoveredTargets, type SignatureImage, type SignatureTarget } from "./signatures";
@@ -75,6 +76,7 @@ import { drawShapes, type Shape } from "./shapes";
 import { enableWheelPaging } from "./wheelPaging";
 import { LinkHistory, type HistoryState } from "./linkHistory";
 import { getLocale, useT } from "./i18n";
+import { eventMatchesCombo, loadShortcuts, SHORTCUTS_CHANGED_EVENT, toAccelerator, CONFIGURABLE_SHORTCUTS, type ShortcutActionId, type ShortcutMap } from "./shortcuts";
 
 type Tool = "select" | "highlight" | "underline" | "ink" | "freetext" | "eraser";
 
@@ -312,20 +314,37 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   const keptOrganized = useMemo(() => organized && keptIndexes(organized), [organized]);
   const unsaved = !!doc?.sourceId || dirty || editorDirty || (!!organized && !pageDraft?.copy);
   const [focus, setFocus] = useState(false);
+  // M24: user-rebindable shortcuts, kept in a ref so the always-fresh keydown handler sees edits live.
+  const shortcutsRef = useRef<ShortcutMap>(loadShortcuts());
+  useEffect(() => {
+    const sync = () => { shortcutsRef.current = loadShortcuts(); };
+    window.addEventListener(SHORTCUTS_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(SHORTCUTS_CHANGED_EVENT, sync);
+  }, []);
   const [dragging, setDragging] = useState(false);
   const [printCopy, setPrintCopy] = useState<{ pdf: PDFDocumentProxy; bytes: Uint8Array; page: number; name: string } | null>(null);
   const preparingPrint = useRef(false);
   useEffect(() => () => { if (printCopy) void printCopy.pdf.loadingTask.destroy(); }, [printCopy]);
-  const [dialog, setDialog] = useState<"info" | "shortcuts" | "about" | "url" | "settings" | "ai-settings" | "changelog" | "upgrade" | null>(
+  const [dialog, setDialog] = useState<"info" | "shortcuts" | "about" | "url" | "settings" | "ai-settings" | "changelog" | "custom-changelog" | "upgrade" | null>(
     upgradeNotes.length ? "upgrade" : null);
   // A pasted or dropped link waits in Open from URL, so the user sees where it goes before Folio contacts it.
   const [linkDraft, setLinkDraft] = useState("");
   const openUrlDialog = (link = "") => { setLinkDraft(link); setDialog("url"); };
+  // M17: the screenshot overlay's "connect AI" entry opens Ask AI settings in the main window.
+  useEffect(() => window.folioDesktop?.onOpenAiSettings?.(() => setDialog("ai-settings")), []);
+  // M24: apply any persisted custom global screenshot shortcut on startup.
+  useEffect(() => {
+    const saved = shortcutsRef.current.screenshot;
+    if (saved !== CONFIGURABLE_SHORTCUTS[0].defaultCombo) {
+      void window.folioDesktop?.setScreenshotShortcut?.(toAccelerator(saved));
+    }
+  }, []);
   const [pending, setPending] = useState<Pending | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [updateVersion, setUpdateVersion] = useState<string | null>(null);
   const [signing, setSigning] = useState<{ page: number; field?: SignatureTarget } | null>(null);
+  const [readOpen, setReadOpen] = useState(false);
   const placingSignature = useRef(false);
   const [pendingStamp, setPendingStamp] = useState<{ pdf: PDFDocumentProxy; index: number; previous: number[][] } | null>(null);
   // PDF.js exposes the editor before its image is ready for undo. Keep the field in place until insertion completes.
@@ -443,6 +462,21 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(null), ms);
   }, []);
+
+  // M21: local offline TTS for the PDF reader (word pronunciation + current-page / selection read-along).
+  const pdfSpeech = usePdfSpeech(flash);
+  useEffect(() => { pdfSpeech.cancel(); setReadOpen(false); }, [doc?.pdf.loadingTask.docId, pdfSpeech.cancel]);
+  // Close the read-aloud popover on outside pointerdown or Escape.
+  useEffect(() => {
+    if (!readOpen) return;
+    const onDown = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.(".read-wrap")) setReadOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setReadOpen(false); };
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("pointerdown", onDown); document.removeEventListener("keydown", onKey); };
+  }, [readOpen]);
 
   // ── Viewer bootstrap ────────────────────────────────────────────────
   useEffect(() => {
@@ -678,7 +712,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         setPending(null);
         setSearchOpen(false);
         setFind({ current: 0, total: 0, state: null });
-        document.title = `${name} — Folio`;
+        document.title = `${name} — DRPDF`;
 
         setLoading(false);
         // Password-protected documents stay out of Recent: it would keep their bytes and a page-1
@@ -803,7 +837,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     try {
       const res = await fetch(`${import.meta.env.BASE_URL}sample.pdf`, { signal });
       const data = await readPdfResponse(res, signal);
-      if (!signal.aborted) await openBytes("Folio sample.pdf", data, undefined, signal);
+      if (!signal.aborted) await openBytes("DRPDF sample.pdf", data, undefined, signal);
     } catch {
       if (!signal.aborted) { setLoading(false); tabs.failed(tabKey); setError("Couldn't open the sample document."); }
     }
@@ -1088,36 +1122,22 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
   }, [runAiTranslation]);
 
   // ── Side-dock auto translation ──────────────────────────────────────
-  // A collapsed click yields a `wordLookup`; a drag yields a non-collapsed `selection`.
-  // Each path feeds the SAME SentenceCard, so the panel refreshes in place instead of
-  // unmounting. Signatures stop scroll/resize from re-translating an unchanged source.
-  const lastAutoWord = useRef<string | null>(null);
-  const wordLookupRef = useRef(wordLookup);
-  wordLookupRef.current = wordLookup;
+  // A collapsed click (wordLookup) and a drag (selection) are two DISTINCT paths now:
+  // the word feeds an ECDICT WordCard, the drag feeds the SentenceCard. Each clears the
+  // other so a stale card never shadows the fresh one. Signatures stop scroll/resize from
+  // re-translating an unchanged selection.
   const lastAutoSelection = useRef<string | null>(null);
 
+  // Word path wins: a newly clicked word clears any whole-sentence card. Depend only on the
+  // word text (not the whole lookup object, whose entry/loading change would re-fire this),
+  // and only in side mode so the float overlay keeps its M13 semantics untouched.
   useEffect(() => {
-    const lookup = wordLookupRef.current;
-    const word = lookup?.word ?? null;
-    if (cardDock !== "side" || !word) {
-      lastAutoWord.current = word;
-      return;
-    }
-    if (word === lastAutoWord.current) return;
-    lastAutoWord.current = word;
-    translateSelection({
-      text: word,
-      range: lookup!.range ?? document.createRange(),
-      page: lookup!.page ?? 1,
-      x: lookup!.x,
-      top: lookup!.top,
-      bottom: lookup!.bottom,
-    });
-    // The dock renders SentenceCard, not WordCard: drop the lookup so a stale word cannot
-    // resurface and the pending ECDICT request is cancelled by useWordLookup's seq guard.
-    dismissWord();
-  }, [wordLookup?.word, cardDock, translateSelection, dismissWord]);
+    if (cardDock !== "side" || !wordLookup?.word) return;
+    setSentenceCard(null);
+    setTranslationOpen(true);
+  }, [wordLookup?.word, cardDock]);
 
+  // Drag path wins: a valid non-collapsed selection clears the word card, then translates.
   useEffect(() => {
     if (cardDock !== "side" || !selection) {
       lastAutoSelection.current = null;
@@ -1126,8 +1146,9 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     const signature = `${selection.page}:${selection.text}`;
     if (signature === lastAutoSelection.current) return;
     lastAutoSelection.current = signature;
+    dismissWord();
     translateSelection(selection);
-  }, [selection, cardDock, translateSelection]);
+  }, [selection, cardDock, translateSelection, dismissWord]);
 
   const saveWord = useCallback(async (data: WordCardData) => {
     const r = await addWord(data, { ...sourceInfo(), context: selection?.text?.slice(0, 300) ?? "" });
@@ -1714,6 +1735,50 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         return;
       }
 
+      // M24: user-rebound shortcuts. Unmodified defaults flow through the original chain below
+      // unchanged (zero regression); a rebound combo is dispatched here and its old default is
+      // swallowed so it no longer triggers the old action.
+      const sc = shortcutsRef.current;
+      const hasCustom = CONFIGURABLE_SHORTCUTS.some((d) => !d.global && sc[d.id] !== d.defaultCombo);
+      if (hasCustom) {
+        const allowTyping = !!(e.ctrlKey || e.metaKey || e.altKey);
+        if (!typing || allowTyping) {
+          const fire = (id: ShortcutActionId) => {
+            switch (id) {
+              case "translateSelection": if (selection && tool === "select") translateSelection(selection); break;
+              case "highlight": if (selection && tool === "select") void quickHighlight(highlightColor); else chooseTool("highlight"); break;
+              case "underline": chooseTool("underline"); break;
+              case "ink": chooseTool("ink"); break;
+              case "freetext": chooseTool("freetext"); break;
+              case "eraseMark": chooseTool("eraser"); break;
+              case "selectTool": chooseTool("select"); break;
+              case "note": if (selection && tool === "select") { if (cardDock === "side") void noteSelection(); else document.querySelector<HTMLInputElement>(".pop-note")?.focus(); } break;
+              case "removeHighlight": if (highlightMenu) removeHighlight(highlightMenu.id); break;
+              case "dismissOverlays": dismissTranslation(); break;
+              case "find": setSearchOpen(true); requestAnimationFrame(() => document.getElementById("folio-search")?.focus()); break;
+              case "save": download(); break;
+              case "print": print(); break;
+              case "toggleSidebar": setSidebar((s) => !s); break;
+              case "focusMode": toggleFocus(); break;
+              case "twoPageView": toggleSpread(); break;
+              case "rotate": rotate(); break;
+              case "shortcutsDialog": setDialog("shortcuts"); break;
+              default: break;
+            }
+          };
+          let matched = false;
+          for (const def of CONFIGURABLE_SHORTCUTS) {
+            if (def.global || sc[def.id] === def.defaultCombo) continue;
+            if (eventMatchesCombo(e, sc[def.id])) { e.preventDefault(); fire(def.id); matched = true; break; }
+          }
+          if (matched) return;
+          for (const def of CONFIGURABLE_SHORTCUTS) {
+            if (def.global || sc[def.id] === def.defaultCombo) continue;
+            if (eventMatchesCombo(e, def.defaultCombo)) { e.preventDefault(); return; }
+          }
+        }
+      }
+
       if (mod && !typing && !e.altKey && e.key.toLowerCase() === "x") {
         // One keystroke collapses the translation UI and clears every transient layer.
         // Typing keeps the native Cut behaviour.
@@ -1916,9 +1981,9 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
     >
       <header className="topbar" ref={headerRef}>
         <div className="topbar-left">
-          <button className="brand" onClick={doc ? () => tabs.library() : undefined} title={doc ? "Back to library" : "Folio"}>
+          <button className="brand" onClick={doc ? () => tabs.library() : undefined} title={doc ? "Back to library" : "DRPDF"}>
             <span className="brand-mark" />
-            <span className="brand-name">Folio</span>
+            <span className="brand-name">DRPDF</span>
           </button>
           {doc && (
             <>
@@ -1969,6 +2034,68 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         <div className="topbar-right">
           {doc && (
             <>
+              <div className="read-wrap" data-testid="pdf-read-group">
+                <button
+                  className={`icon-btn read-trigger ${pdfSpeech.readState !== "idle" || readOpen ? "on" : ""}`}
+                  data-testid="pdf-read-toggle"
+                  title={tr("Read aloud")} aria-label={tr("Read aloud")}
+                  aria-expanded={readOpen}
+                  onClick={() => setReadOpen((v) => !v)}>
+                  <Icon name="volume" size={16} />
+                </button>
+                {readOpen && (
+                  <div className="read-popover" role="toolbar" aria-label={tr("Read aloud")}
+                    onMouseDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+                    <div className="read-popover-head">
+                      <span>{tr("Read aloud")}</span>
+                      <button className="read-popover-close" data-testid="pdf-read-close"
+                        title={tr("Close")} aria-label={tr("Close")} onClick={() => setReadOpen(false)}>×</button>
+                    </div>
+                    <div className="read-popover-actions">
+                      <button data-testid="pdf-read-page" title={tr("Read current page")}
+                        aria-label={tr("Read current page")}
+                        className={pdfSpeech.readState !== "idle" ? "on" : ""}
+                        onClick={() => { pdfSpeech.readPage(containerRef.current, pageRef.current); }}>
+                        <Icon name="volume" size={14} /><span>{tr("Read page")}</span>
+                      </button>
+                      <button data-testid="pdf-read-selection" title={tr("Read selection")}
+                        aria-label={tr("Read selection")}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => { pdfSpeech.readSelection(containerRef.current); }}>
+                        <Icon name="text" size={14} /><span>{tr("Read selection")}</span>
+                      </button>
+                      <button data-testid="pdf-read-pause" disabled={pdfSpeech.readState === "idle"}
+                        title={pdfSpeech.readState === "paused" ? tr("Resume reading") : tr("Pause reading")}
+                        aria-label={pdfSpeech.readState === "paused" ? tr("Resume reading") : tr("Pause reading")}
+                        onClick={pdfSpeech.togglePause}>
+                        <Icon name={pdfSpeech.readState === "paused" ? "volume" : "pause"} size={14} />
+                        <span>{pdfSpeech.readState === "paused" ? tr("Resume reading") : tr("Pause reading")}</span>
+                      </button>
+                      <button data-testid="pdf-read-stop" disabled={pdfSpeech.readState === "idle"}
+                        title={tr("Stop reading")} aria-label={tr("Stop reading")}
+                        onClick={pdfSpeech.stop}>
+                        <Icon name="stop" size={13} /><span>{tr("Stop reading")}</span>
+                      </button>
+                    </div>
+                    <div className="read-popover-foot">
+                      <label htmlFor="pdf-read-voice">{tr("Voice")}</label>
+                      <select id="pdf-read-voice" data-testid="pdf-read-voice" aria-label={tr("Voice")}
+                        value={pdfSpeech.voiceURI} onChange={(e) => pdfSpeech.setVoiceURI(e.target.value)}>
+                        <option value="">{tr("Auto (best)")}</option>
+                        {pdfSpeech.voices.map((v) => <option key={v.name} value={v.name}>{v.name}</option>)}
+                      </select>
+                    </div>
+                    <div className="read-popover-foot">
+                      <label htmlFor="pdf-read-rate">{tr("Reading speed")}</label>
+                      <select id="pdf-read-rate" data-testid="pdf-read-rate" aria-label={tr("Reading speed")}
+                        value={pdfSpeech.readRate} onChange={(e) => pdfSpeech.setReadRate(Number(e.target.value))}>
+                        {[0.75, 1, 1.25, 1.5].map((rate) => <option key={rate} value={rate}>{rate}×</option>)}
+                      </select>
+                    </div>
+                    <div className="read-popover-hint">{tr("Naturaler voice · still offline, no network.")}</div>
+                  </div>
+                )}
+              </div>
               <button className={`due-pill ${dueCount > 0 ? "has-due" : ""}`}
                 title={`今日待复习 ${dueCount} 张 · 已复习 ${reviewedToday} 张 · FSRS 间隔复习`}
                 onClick={() => { setSidebar(true); setSidebarTab("review"); }}>
@@ -1978,6 +2105,11 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
               <IconButton icon="search" label={keys("Search (Ctrl+F)")} active={searchOpen} onClick={() => (searchOpen ? closeSearch() : setSearchOpen(true))} />
             </>
           )}
+          <IconButton
+            icon="camera"
+            label={keys(`${tr("Screenshot translation / screenshot OCR")} (Ctrl Shift S)`)}
+            onClick={() => { void window.folioDesktop?.captureScreen(); }}
+          />
           <MoreMenu
             items={[
               ...(doc
@@ -1999,9 +2131,10 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
                   ] as MoreItem[])
                 : []),
               ...(doc ? [] : ([{ kind: "action", icon: "edit", label: tr("Draft Studio"), onSelect: () => setView("drafts") }] as MoreItem[])),
+              { kind: "action", icon: "camera", label: tr("Screenshot translation / screenshot OCR"), shortcut: keys("Ctrl Shift S"), onSelect: () => { void window.folioDesktop?.captureScreen(); } },
               { kind: "action", icon: "settings", label: tr("Settings"), shortcut: keys("Ctrl ,"), onSelect: () => setDialog("settings") },
               { kind: "action", icon: "keyboard", label: tr("Keyboard shortcuts"), shortcut: "?", onSelect: () => setDialog("shortcuts") },
-              { kind: "action", icon: "info", label: tr("About Folio"), onSelect: () => setDialog("about") },
+              { kind: "action", icon: "info", label: tr("About DRPDF"), onSelect: () => setDialog("about") },
             ]}
           />
         </div>
@@ -2081,7 +2214,21 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
             column changed the stage width and reflowed the PDF on every click. */}
         {doc && !focus && cardDock === "side" && translationOpen && (
           <aside className="translation-panel" aria-label={tr("Translation panel")}>
-            {sentenceCard ? (
+            {wordLookup ? (
+              <WordCard
+                docked
+                word={wordLookup.word}
+                entry={wordLookup.entry}
+                loading={wordLookup.loading}
+                error={wordLookup.error}
+                anchor={{ x: wordLookup.x, top: wordLookup.top, bottom: wordLookup.bottom }}
+                stageWidth={stageWidth}
+                onClose={dismissWord}
+                onSave={wordLookup.entry ? () => saveWord(wordLookup.entry!) : undefined}
+                saved={vocab.some(v => v.word === wordLookup.word.toLowerCase())}
+                onSpeak={() => pdfSpeech.speakWord(wordLookup.entry?.word || wordLookup.word)}
+              />
+            ) : sentenceCard ? (
               <SentenceCard
                 source={sentenceCard.source}
                 result={sentenceCard.result}
@@ -2091,6 +2238,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
                 aiError={sentenceCard.aiError}
                 aiReady={sentenceCard.aiReady}
                 onAiTranslate={() => void runAiTranslation(sentenceCard!.source)}
+                onOpenAiSettings={() => setDialog("ai-settings")}
                 structure={sentenceCard.structure}
                 structureLoading={sentenceCard.structureLoading}
                 structureError={sentenceCard.structureError}
@@ -2243,6 +2391,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
               onClose={dismissWord}
               onSave={wordLookup.entry ? () => saveWord(wordLookup.entry!) : undefined}
               saved={vocab.some(v => v.word === wordLookup.word.toLowerCase())}
+              onSpeak={() => pdfSpeech.speakWord(wordLookup.entry?.word || wordLookup.word)}
             />
           )}
           {/* M11: float mode previously updated sentenceCard but rendered it only in the
@@ -2258,6 +2407,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
               aiError={sentenceCard.aiError}
               aiReady={sentenceCard.aiReady}
               onAiTranslate={() => void runAiTranslation(sentenceCard!.source)}
+              onOpenAiSettings={() => setDialog("ai-settings")}
               structure={sentenceCard.structure}
               structureLoading={sentenceCard.structureLoading}
               structureError={sentenceCard.structureError}
@@ -2339,7 +2489,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
 
       {!doc && view === "drafts" && <DraftStudio active={active} onBack={() => setView("reader")} />}
       {!doc && view === "reader" && <Welcome active={active} onPick={pickFile} onOpenUrl={() => openUrlDialog()} onOpenRecent={file => tabs.open([{ kind: "blob", name: file.name, blob: file.data, recentId: file.id }])}
-        onSample={() => tabs.open([{ kind: "sample", name: "Folio sample.pdf" }])} onOpenDrafts={() => setView("drafts")} loading={loading} />}
+        onSample={() => tabs.open([{ kind: "sample", name: "DRPDF sample.pdf" }])} onOpenDrafts={() => setView("drafts")} loading={loading} />}
 
       {loading && doc && <div className="loading-bar" />}
 
@@ -2365,7 +2515,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       {printCopy && <PrintDialog pdf={printCopy.pdf} currentPage={printCopy.page} name={printCopy.name}
         onPrint={() => { printPdfBytes(printCopy.bytes); setPrintCopy(null); }} onClose={() => setPrintCopy(null)} />}
       {dialog === "shortcuts" && <ShortcutsDialog onClose={() => setDialog(null)} />}
-      {dialog === "about" && <AboutDialog onClose={() => setDialog(null)} />}
+      {dialog === "about" && <AboutDialog onClose={() => setDialog(null)} onOpenVersionHistory={() => setDialog("custom-changelog")} />}
       {(dialog === "settings" || dialog === "ai-settings") && <SettingsDialog initialSection={dialog === "ai-settings" ? "Ask AI" : "General"}
         theme={theme} onTheme={setThemeTo} bgTheme={bgTheme} onBgTheme={setBgThemeTo}
         cardDock={cardDock} onCardDock={setCardDockTo}
@@ -2384,8 +2534,9 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
         onBackup={backupAll}
         onRestore={() => backupFile.current?.click()}
         onClose={() => setDialog(null)} />}
-      {/* Closing goes back to Settings, where the changelog is opened from. */}
-      {dialog === "changelog" && <ChangelogDialog onClose={() => setDialog("settings")} />}
+      {/* Closing goes back to Settings, where the version history is opened from. */}
+      {dialog === "changelog" && <CustomChangelogDialog onClose={() => setDialog("settings")} />}
+      {dialog === "custom-changelog" && <CustomChangelogDialog onClose={() => setDialog("about")} />}
       {dialog === "upgrade" && <ChangelogDialog upgradeNotes={upgradeNotes} onClose={() => setDialog(null)} />}
       {doc && imageView && <ImageViewer pdf={doc.pdf} target={imageView} onClose={() => setImageView(null)} />}
       {dialog === "url" && <OpenUrlDialog key={linkDraft} initial={linkDraft} onClose={() => setDialog(null)} onSubmit={(url) => { setDialog(null); tabs.open([{ kind: "url", name: new URL(url).hostname, url }]); }} />}
@@ -2404,7 +2555,7 @@ export default function App({ tabs, tabKey, upgradeNotes }: { tabs: DocumentTabs
       {updateVersion && (
         <div className="update-card" role="status">
           <div>
-            <strong>Folio {updateVersion} is ready</strong>
+            <strong>DRPDF {updateVersion} is ready</strong>
             <span>Restart to update. Installation on close follows your auto-update setting.</span>
           </div>
           <button

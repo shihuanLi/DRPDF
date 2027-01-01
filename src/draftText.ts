@@ -2,6 +2,9 @@
 // Kept DOM-free so Vitest can verify them directly.
 
 import type { Draft, DraftCheck, DraftCheckType, DraftImage, DraftScore } from "./drafts";
+import { draftPlainText } from "./draftHtml";
+
+export { draftPlainText };
 
 export interface DraftStats {
   wordCount: number;
@@ -9,10 +12,11 @@ export interface DraftStats {
   paragraphCount: number;
 }
 
-/** English word count; contractions count as one word. */
+/** English word count; contractions count as one word. Accepts HTML or plain text. */
 export function draftStats(body: string): DraftStats {
+  const plain = draftPlainText(body);
   // Image markdown and URLs are markup, not prose; counting them would inflate "words".
-  const prose = body.replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/https?:\/\/\S+/g, " ");
+  const prose = plain.replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/https?:\/\/\S+/g, " ");
   const words = prose.match(/[A-Za-z]+(?:['’\-][A-Za-z]+)*/g) ?? [];
   const sentences = prose.split(/[.!?]+(?:\s+|$)/).map((s) => s.trim()).filter(Boolean);
   const paragraphs = prose.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
@@ -23,23 +27,33 @@ function safeName(name: string) {
   return name.replace(/[\\/:*?"<>|]/g, "-").trim().replace(/[-_]+$/, "") || "Untitled draft";
 }
 
-export function draftFileName(title: string, ext: "md" | "txt") {
+export function draftFileName(title: string, ext: "md" | "txt" | "pdf" | "docx") {
   return `${safeName(title)}.${ext}`;
 }
 
-/** Plain-text export: title, body, then a compact image inventory. */
+/** Plain-text export: title, plain body (HTML stripped), then a compact image inventory. */
 export function draftToText(draft: Draft, images: DraftImage[]): string {
-  const lines = [draft.title, "", draft.body.trim()];
+  const lines = [draft.title, "", draftPlainText(draft.body)];
   if (images.length) {
     lines.push("", "Images:", ...images.map((img, i) => `${i + 1}. ${img.caption || "image"} — ${img.sourceType === "url" ? img.url : "local image"}`));
   }
   return lines.join("\n").replace(/\n{3,}/g, "\n\n") + "\n";
 }
 
+function bodyToMarkdownSource(raw: string): string {
+  const withImageTokens = raw.replace(/<img\b[^>]*>/gi, (tag) => {
+    const id = /data-draft-image-id="([^"]+)"/i.exec(tag)?.[1];
+    if (!id) return " ";
+    const alt = /alt="([^"]*)"/i.exec(tag)?.[1] ?? "";
+    return `\n\n![${alt}](draft-image:${id})\n\n`;
+  });
+  return /<[a-zA-Z][^>]*>/.test(withImageTokens) ? draftPlainText(withImageTokens) : withImageTokens.trim();
+}
+
 /** Markdown export. Callers resolve local blobs to data URLs before passing `resolvedUrl`. */
 export function draftToMarkdown(draft: Draft, images: { image: DraftImage; resolvedUrl: string }[], checks: DraftCheck[] = [], score: DraftScore | null = null): string {
   const used = new Set<string>();
-  const body = draft.body.trim().replace(/!\[([^\]]*)\]\(draft-image:([^)]+)\)/g, (match, caption: string, id: string) => {
+  const body = bodyToMarkdownSource(draft.body).replace(/!\[([^\]]*)\]\(draft-image:([^)]+)\)/g, (match, caption: string, id: string) => {
     const found = images.find((item) => item.image.id === id.trim());
     if (!found) return match;
     used.add(found.image.id);

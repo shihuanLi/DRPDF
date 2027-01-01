@@ -1,7 +1,7 @@
 {
-  "name": "folio-pdf-reader",
+  "name": "drpdf-reader",
   "private": true,
-  "version": "1.17.0",
+  "version": "1.0.9",
   "type": "module",
   "scripts": {
     "assets": "node scripts/copy-pdfjs-assets.mjs && node scripts/copy-ocr-assets.mjs",
@@ -11,7 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "app": "npm run build && electron .",
-    "dist:win": "npm run build && electron-builder --win nsis portable",
+    "dist:win": "npm run build && electron-builder --win nsis portable --publish never",
     "release": "node scripts/release.mjs",
     "dist:mac": "npm run build && electron-builder --mac --publish never",
     "dist:linux": "npm run build && electron-builder --linux --publish never",
@@ -62,17 +62,17 @@
     "vite": "^8.4.0",
     "vitest": "^4.1.12"
   },
-  "productName": "Folio",
+  "productName": "DRPDF",
   "description": "A simple, clean PDF reader for Windows, macOS, and Linux",
   "license": "MIT",
-  "homepage": "https://github.com/Forward-Future/folio",
+  "homepage": "https://github.com/shihuanLi/DRPDF",
   "bugs": {
-    "url": "https://github.com/Forward-Future/folio/issues"
+    "url": "https://github.com/shihuanLi/DRPDF/issues"
   },
   "main": "electron/main.cjs",
   "build": {
     "appId": "app.folio.reader",
-    "productName": "Folio",
+    "productName": "DRPDF",
     "electronLanguages": [
       "en-US"
     ],
@@ -80,6 +80,13 @@
       "output": "release",
       "buildResources": "build"
     },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "shihuanLi",
+        "repo": "DRPDF"
+      }
+    ],
     "files": [
       "dist/**/*",
       "electron/**/*",
@@ -99,20 +106,13 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "Folio",
-      "artifactName": "Folio-Setup.exe"
+      "shortcutName": "DRPDF",
+      "artifactName": "DRPDF-Setup.exe"
     },
     "portable": {
-      "artifactName": "Folio-Portable.exe"
+      "artifactName": "DRPDF-Portable.exe"
     },
-    "publish": [
-      {
-        "provider": "github",
-        "owner": "Forward-Future",
-        "repo": "folio-releases",
-        "releaseType": "release"
-      }
-    ],
+
     "extraResources": [
       {
         "from": "LICENSE",
@@ -172,10 +172,10 @@
       ],
       "identity": "-",
       "hardenedRuntime": false,
-      "artifactName": "Folio-mac.${ext}"
+      "artifactName": "DRPDF-mac.${ext}"
     },
     "dmg": {
-      "artifactName": "Folio-mac.dmg"
+      "artifactName": "DRPDF-mac.dmg"
     },
     "linux": {
       "target": [
@@ -191,7 +191,7 @@
         "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         "application/msword"
       ],
-      "executableName": "folio",
+      "executableName": "drpdf",
       "syncDesktopName": true,
       "extraResources": [
         {
@@ -201,20 +201,20 @@
       ]
     },
     "appImage": {
-      "artifactName": "Folio-linux-x86_64.AppImage"
+      "artifactName": "DRPDF-linux-x86_64.AppImage"
     },
     "deb": {
-      "artifactName": "Folio-linux-amd64.deb",
+      "artifactName": "DRPDF-linux-amd64.deb",
       "afterInstall": "build/linux/after-install.tpl",
       "afterRemove": "build/linux/after-remove.tpl"
     }
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Forward-Future/folio.git"
+    "url": "https://github.com/shihuanLi/DRPDF.git"
   },
   "author": "Forward Future",
-  "desktopName": "folio-pdf-reader.desktop",
+  "desktopName": "drpdf-reader.desktop",
   "overrides": {
     "katex": "$katex",
     "tar": "8.1.5"

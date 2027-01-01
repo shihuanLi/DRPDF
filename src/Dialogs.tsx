@@ -3,7 +3,20 @@ import type { PDFDocumentProxy } from "./pdf";
 import { Icon } from "./icons";
 import { keys } from "./platform";
 import { useT } from "./i18n";
-import { CUSTOM_BUILD_LABEL } from "./productInfo";
+import { ARCH_BASE_LABEL } from "./productInfo";
+import {
+  CONFIGURABLE_SHORTCUTS,
+  SHORTCUTS_CHANGED_EVENT,
+  comboFromEvent,
+  comboTokens,
+  loadShortcuts,
+  resetShortcuts,
+  saveShortcuts,
+  toAccelerator,
+  validateCombo,
+  type ShortcutActionId,
+  type ShortcutMap,
+} from "./shortcuts";
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const t = useT();
@@ -41,7 +54,7 @@ const EDITIONS: Record<string, string> = {
   package: "Linux package (updates via apt)",
 };
 
-export function AboutDialog({ onClose }: { onClose: () => void }) {
+export function AboutDialog({ onClose, onOpenVersionHistory }: { onClose: () => void; onOpenVersionHistory?: () => void }) {
   const t = useT();
   const desktop = window.folioDesktop;
   const [info, setInfo] = useState<Awaited<ReturnType<FolioDesktop["getAppInfo"]>> | null>(null);
@@ -53,18 +66,20 @@ export function AboutDialog({ onClose }: { onClose: () => void }) {
     });
     return () => { cancelled = true; };
   }, [desktop]);
-  return <Modal title={t("About Folio")} onClose={onClose}>
+  return <Modal title={t("About DRPDF")} onClose={onClose}>
     <dl className="info-list">
       <div><dt>{t("Version")}</dt><dd>{info?.version ?? t(desktop ? "Loading..." : "Browser edition")}</dd></div>
-      <div><dt>{t("Custom build")}</dt><dd className="installation-path">{CUSTOM_BUILD_LABEL}</dd></div>
+      <div><dt>{t("Architecture")}</dt><dd>{ARCH_BASE_LABEL}</dd></div>
       <div><dt>{t("Edition")}</dt><dd>{t(EDITIONS[info?.mode ?? ""] ?? (desktop ? "Development" : "Web"))}</dd></div>
       {info && <div><dt>{t("Location")}</dt><dd className="installation-path">{info.location}</dd></div>}
     </dl>
+    <p className="search-hint">{t("Built on the Folio architecture and developed independently as DRPDF. Version numbers increment independently.")}</p>
     <div className="about-update">
       {!desktop && <p>{t("Documents and reading preferences stay on this device.")}</p>}
       {info?.mode === "portable" && <p className="search-hint">{t("Use the Setup installer for automatic updates and a single installed copy.")}</p>}
       {info?.mode === "package" && <p className="search-hint">{t("New versions arrive with your system's software updates (apt).")}</p>}
       <div className="form-actions">
+        {onOpenVersionHistory && <button className="btn ghost" onClick={onOpenVersionHistory}>{t("View version history")}</button>}
         {desktop && <button className="btn ghost" onClick={() => {
           void desktop.openInstallation().then(message => setError(message || null)).catch(() => setError(t("Couldn't open the installation folder.")));
         }}>{t("Open installation folder")}</button>}
@@ -135,6 +150,7 @@ const SHORTCUTS: [string, string][] = [
   ["Highlight selection or enter Highlight mode", "H"],
   ["Enter Underline mode (separate from Highlight)", "U"],
   ["Translate the selected sentence in the left panel", "Ctrl Shift T"],
+  ["Screenshot translation / screenshot OCR", "Ctrl Shift S"],
   ["Write a note on the selection", "N"],
   ["Remove a clicked highlight", "Delete"],
   ["Erase a mark", "E"],
@@ -158,19 +174,91 @@ const SHORTCUTS: [string, string][] = [
   ["Shortcuts", "?"],
 ];
 
+const DEF_BY_LABEL = new Map(CONFIGURABLE_SHORTCUTS.map((d) => [d.labelKey, d]));
+
 export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
   const t = useT();
+  const [map, setMap] = useState<ShortcutMap>(() => loadShortcuts());
+  const [recording, setRecording] = useState<ShortcutActionId | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const sync = () => setMap(loadShortcuts());
+    window.addEventListener(SHORTCUTS_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(SHORTCUTS_CHANGED_EVENT, sync);
+  }, []);
+
+  useEffect(() => {
+    if (!recording) return;
+    const onCapture = (e: KeyboardEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.key === "Escape") { setRecording(null); setError(null); return; }
+      const combo = comboFromEvent(e);
+      if (!combo) return;
+      const err = validateCombo(combo, recording, map);
+      if (err) { setError(t(err)); return; }
+      const next = { ...map, [recording]: combo };
+      setMap(next);
+      saveShortcuts(next);
+      const def = CONFIGURABLE_SHORTCUTS.find((d) => d.id === recording);
+      if (def?.global) void window.folioDesktop?.setScreenshotShortcut?.(toAccelerator(combo));
+      setRecording(null);
+      setError(null);
+    };
+    window.addEventListener("keydown", onCapture, true);
+    return () => window.removeEventListener("keydown", onCapture, true);
+  }, [recording, map, t]);
+
+  const resetAll = () => {
+    const fresh = resetShortcuts();
+    setMap(fresh);
+    setRecording(null);
+    setError(null);
+    void window.folioDesktop?.setScreenshotShortcut?.(toAccelerator(fresh.screenshot));
+  };
+
   return (
     <Modal title={t("Keyboard shortcuts")} onClose={onClose}>
+      <div className="shortcuts-custom-bar">
+        <span>{t("Click any highlighted shortcut to change it.")}</span>
+        <button className="pill-btn" onClick={resetAll}>{t("Restore defaults")}</button>
+      </div>
+      {error && <div className="shortcuts-error" role="alert">{error}</div>}
       <dl className="info-list shortcuts">
-        {SHORTCUTS.map(([k, v]) => (
-          <div key={k}>
-            <dt>{t(k)}</dt>
-            <dd>
-              {keys(v).split(" ").map((key, i) => (key === "/" ? <span key={i}> / </span> : <kbd key={i}>{key}</kbd>))}
-            </dd>
-          </div>
-        ))}
+        {SHORTCUTS.map(([k, v]) => {
+          const def = DEF_BY_LABEL.get(k);
+          if (!def) {
+            return (
+              <div key={k}>
+                <dt>{t(k)}</dt>
+                <dd>
+                  {keys(v).split(" ").map((key, i) => (key === "/" ? <span key={i}> / </span> : <kbd key={i}>{key}</kbd>))}
+                </dd>
+              </div>
+            );
+          }
+          const combo = map[def.id];
+          const isRecording = recording === def.id;
+          return (
+            <div key={k}>
+              <dt>{t(k)}</dt>
+              <dd>
+                <button
+                  type="button"
+                  className={`shortcut-bind ${isRecording ? "recording" : ""}`}
+                  data-testid={`shortcut-${def.id}`}
+                  title={t("Click to change this shortcut")}
+                  onClick={() => { setRecording(def.id); setError(null); }}
+                >
+                  {isRecording
+                    ? t("Press a key combination…")
+                    : comboTokens(combo).map((tok, i) => <kbd key={i}>{keys(tok)}</kbd>)}
+                </button>
+              </dd>
+            </div>
+          );
+        })}
       </dl>
     </Modal>
   );
@@ -203,7 +291,7 @@ export function OpenUrlDialog({ initial = "", onSubmit, onClose }: { initial?: s
           if (url) onSubmit(url);
         }}
       >
-        <p>{t("Paste a link to a PDF or a webpage. Webpages become a PDF you can highlight and mark up. You can also drop or paste a link anywhere in Folio.")}</p>
+        <p>{t("Paste a link to a PDF or a webpage. Webpages become a PDF you can highlight and mark up. You can also drop or paste a link anywhere in DRPDF.")}</p>
         <input type="url" autoFocus value={value} onChange={(e) => setValue(e.target.value)} placeholder="https://example.com/article" aria-label={t("PDF URL")} />
         {value.trim() && !url && <p className="form-error">{t("Enter an http:// or https:// address.")}</p>}
         <div className="form-actions">

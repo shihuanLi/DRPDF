@@ -23,6 +23,8 @@ interface WordCardProps {
   saved?: boolean;
   /** M7: render inside the left panel instead of floating over the PDF. */
   docked?: boolean;
+  /** M21: local offline TTS pronunciation of the clicked word. */
+  onSpeak?: () => void;
 }
 
 const CARD_WIDTH = 320;
@@ -34,7 +36,8 @@ function place(anchor: { x: number; top: number; bottom: number }, stageWidth: n
   return { left, top };
 }
 
-export function WordCard({ word, entry, loading, error, anchor, stageWidth, onClose, onSave, saved, docked }: WordCardProps) {
+export function WordCard({ word, entry, loading, error, anchor, stageWidth, onClose, onSave, saved, docked, onSpeak }: WordCardProps) {
+  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   const pos = place(anchor, stageWidth);
   const [savedState, setSavedState] = useState<"idle" | "saving" | "saved" | "exists">("idle");
@@ -83,6 +86,7 @@ export function WordCard({ word, entry, loading, error, anchor, stageWidth, onCl
         <div className="wc-title">
           <strong>{entry?.word || word}</strong>
           {entry?.phonetic && <span className="wc-phonetic">/{entry.phonetic}/</span>}
+          <span className="source-badge source-badge-local">{t("Local dictionary · offline")}</span>
         </div>
         <button className="wc-close" onClick={onClose} aria-label="Close" title="Close">
           <Icon name="close" size={14} />
@@ -106,16 +110,30 @@ export function WordCard({ word, entry, loading, error, anchor, stageWidth, onCl
         )}
       </div>
       <div className="wc-actions">
-        <button
-          className="pop-btn"
-          disabled={!entry || !onSave || savedState === "saving" || savedState === "saved" || saved || savedState === "exists"}
-          onClick={() => void handleSave()}
-          title={saved ? "已在生词本" : "加入生词本"}
-        >
-          <Icon name="plus" size={14} />
-          {savedState === "saved" ? "已加入" : savedState === "exists" ? "已存在" : savedState === "saving" ? "保存中…" : "加入生词本"}
-        </button>
-        <span className="wc-engine">离线 · ECDICT</span>
+        <div className="wc-action-left">
+          <button
+            className="wc-speak"
+            data-testid="word-card-speak"
+            disabled={!(entry?.word || word) || !onSpeak}
+            onClick={() => onSpeak?.()}
+            title={t("Pronounce")}
+            aria-label={t("Pronounce")}
+          >
+            <Icon name="volume" size={14} />
+            {t("Pronounce")}
+          </button>
+          <button
+            className="pop-btn"
+            data-testid="word-card-save"
+            disabled={!entry || !onSave || savedState === "saving" || savedState === "saved" || saved || savedState === "exists"}
+            onClick={() => void handleSave()}
+            title={saved ? "已在生词本" : "加入生词本"}
+          >
+            <Icon name="plus" size={14} />
+            {savedState === "saved" ? "已加入" : savedState === "exists" ? "已存在" : savedState === "saving" ? "保存中…" : "加入生词本"}
+          </button>
+        </div>
+        <span className="wc-engine">ECDICT</span>
       </div>
     </div>
   );
@@ -134,6 +152,8 @@ interface SentenceCardProps {
   aiError?: string;
   aiReady?: boolean;
   onAiTranslate?: () => void;
+  /** M17: open Ask AI settings directly when no AI provider is connected. */
+  onOpenAiSettings?: () => void;
   /** M8: on-demand sentence-structure analysis (never fired automatically). */
   structure?: string;
   structureLoading?: boolean;
@@ -158,7 +178,7 @@ function placeSentence(anchor: { x: number; top: number; bottom: number }, stage
 }
 
 /** Translation panel for a dragged sentence selection: AI whole-sentence result + offline word glossary. */
-export function SentenceCard({ source, result, loading, onClose, onSave, aiTranslation, aiLoading, aiError, aiReady, onAiTranslate, structure, structureLoading, structureError, onAnalyze, anchor, stageWidth }: SentenceCardProps) {
+export function SentenceCard({ source, result, loading, onClose, onSave, aiTranslation, aiLoading, aiError, aiReady, onAiTranslate, onOpenAiSettings, structure, structureLoading, structureError, onAnalyze, anchor, stageWidth }: SentenceCardProps) {
   const t = useT();
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle");
   const floating = !!anchor && stageWidth !== undefined;
@@ -191,10 +211,12 @@ export function SentenceCard({ source, result, loading, onClose, onSave, aiTrans
         <div className="sc-source">{source}</div>
         <div className="sc-ai-block">
           <div className="sc-ai-head">
-            <strong>{t("AI translation")}</strong>
-            <button className="link small" disabled={aiLoading || aiReady === false || !onAiTranslate} onClick={onAiTranslate}>
-              {aiLoading ? t("Translating…") : t("Translate again")}
-            </button>
+            <strong className="source-badge source-badge-ai">{t("AI translation")}</strong>
+            {aiReady !== false && (
+              <button className="link small" disabled={aiLoading || !onAiTranslate} onClick={onAiTranslate}>
+                {aiLoading ? t("Translating…") : t("Translate again")}
+              </button>
+            )}
           </div>
           {aiLoading && <div className="wc-muted">{t("Asking AI for a whole-sentence translation…")}</div>}
           {!aiLoading && aiError && <div className="sc-ai-error" role="status">{aiError}</div>}
@@ -203,6 +225,11 @@ export function SentenceCard({ source, result, loading, onClose, onSave, aiTrans
             <div className="wc-muted">
               {aiReady === false ? t("Connect an AI provider in Settings to translate whole sentences.") : t("Preparing translation…")}
             </div>
+          )}
+          {aiReady === false && onOpenAiSettings && (
+            <button type="button" className="pop-btn sc-ai-connect" onClick={onOpenAiSettings}>
+              {t("Open AI settings")}
+            </button>
           )}
         </div>
         {/* M8: on-demand sentence-structure analysis. Collapsed by default; only fetched when
@@ -226,6 +253,9 @@ export function SentenceCard({ source, result, loading, onClose, onSave, aiTrans
         </details>
         <details className="sc-gloss-details">
           <summary>{t("Word-by-word glossary (offline)")}</summary>
+          {result && /gloss/i.test(result.engine ?? "") && (
+            <div className="wc-muted">{t("Local word-by-word reference · not AI")}</div>
+          )}
           {loading && <div className="wc-muted">{t("Generate offline gloss")}</div>}
           {result && result.glosses.length > 0 && (
             <div className="sc-glosses">

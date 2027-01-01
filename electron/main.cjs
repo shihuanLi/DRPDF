@@ -1,6 +1,6 @@
 // Folio desktop shell: one window, PDFs (and Word documents, converted) opened from Explorer / "Open with",
 // files served over app://.
-const { app, BrowserWindow, Menu, protocol, net, ipcMain, dialog, shell, screen, session } = require("electron");
+const { app, BrowserWindow, Menu, protocol, net, ipcMain, dialog, shell, screen, session, globalShortcut, desktopCapturer } = require("electron");
 const crypto = require("node:crypto");
 const path = require("node:path");
 const fs = require("node:fs");
@@ -14,6 +14,8 @@ const { WORD_FILE, openWord } = require("./convert.cjs");
 const { defaultPaper } = require("./paper.cjs");
 const { registerPrinting } = require("./printing.cjs");
 const dictionary = require("./dictionary.cjs");
+const spellcheck = require("./spellcheck.cjs");
+const draftExport = require("./draft-export.cjs");
 const { MAX_DOCUMENT_BYTES, checkDiskPath, resolvePath, readRegular } = require("./document-files.cjs");
 const { isZh } = require("./locale.cjs");
 
@@ -27,7 +29,7 @@ const TEST_REGION = !app.isPackaged && process.env.FOLIO_TEST_USER_DATA ? (proce
 // starts making room for the icon as soon as the app starts.
 if (TEST_HIDDEN && process.platform === "darwin") app.setActivationPolicy("accessory");
 
-const DIST = path.join(__dirname, "..", "dist");
+const DIST = process.env.FOLIO_DIST_DIR ? path.resolve(process.env.FOLIO_DIST_DIR) : path.join(__dirname, "..", "dist");
 // Development only (e.g. http://localhost:5173); ignored by installed builds.
 const DEV_URL = !app.isPackaged && process.env.FOLIO_DEV_URL ? new URL(process.env.FOLIO_DEV_URL).origin : null;
 const isAppUrl = (url) => {
@@ -39,7 +41,11 @@ const isAppUrl = (url) => {
 const CSP = csp({ connect: "'self' data: blob:" });
 
 function isTrustedSender(event) {
-  if (!win || event.sender !== win.webContents) return false;
+  // M14/T04: the screenshot overlay is a second BrowserWindow, so it must be trusted too —
+  // otherwise its dictionary/translate IPC calls are rejected as "Untrusted sender".
+  const trusted = (win && event.sender === win.webContents)
+    || (overlayWin && event.sender === overlayWin.webContents);
+  if (!trusted) return false;
   const url = event.senderFrame?.url ?? "";
   return isAppUrl(url);
 }
@@ -53,13 +59,19 @@ const TITLEBAR = {
 
 const IS_MAC = process.platform === "darwin";
 const IS_LINUX = process.platform === "linux";
-const RELEASES_PAGE = "https://github.com/Forward-Future/folio-releases/releases/latest";
+// DRPDF 自有更新源：以 package.json 的 build.publish[0] 为唯一事实来源，改仓库名只需改那一处。
+const UPDATE_PUBLISH = require("../package.json").build?.publish?.[0] ?? {};
+const UPDATE_OWNER = UPDATE_PUBLISH.owner || "shihuanLi";
+const UPDATE_REPO = UPDATE_PUBLISH.repo || "DRPDF";
+const RELEASES_PAGE = `https://github.com/${UPDATE_OWNER}/${UPDATE_REPO}/releases/latest`;
 
 protocol.registerSchemesAsPrivileged([
   { scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } },
 ]);
 
 let win = null;
+let overlayWin = null;
+let screenshotHotkey = "CommandOrControl+Shift+S";
 let printMenuItem = null;
 const OPENABLE = /\.(pdf|docx?)$/i;
 const pendingFiles = filesFromArgs(process.argv);
@@ -128,10 +140,10 @@ function logConvert(msg) {
 }
 
 // ── Auto-update ──────────────────────────────────────────────────────
-// Installed copies check GitHub Releases (Forward-Future/folio-releases, see "publish" in package.json)
-// on launch and every few hours, download new versions in the background, and install them on quit
-// or when the user clicks "Restart" in the update banner. Progress is shown on the home screen and
-// logged to update.log in the app's user-data folder.
+// DRPDF 使用自有 GitHub 更新源（见 package.json build.publish -> shihuanLi/DRPDF）：
+// 安装版（Windows NSIS / Linux AppImage）启动时与手动检查均走 electron-updater，
+// 发现新版本自动下载，下载完成后用户点「重启并更新」或退出时自动安装。
+// 便携版与开发版无法自我覆盖安装，保持 "unsupported"。
 let autoUpdater = null;
 let updateReady = null;
 let updateStatus = { state: "idle" };
@@ -254,7 +266,7 @@ function loadUpdater() {
     logUpdate(`error: ${err?.stack || err}`);
     setUpdateStatus({ state: "error", message: String(err?.message || err).split("\n")[0] });
   });
-  logUpdate(`Folio ${app.getVersion()} (${process.arch}) starting update checks`);
+  logUpdate(`DRPDF ${app.getVersion()} (${process.arch}) starting update checks`);
 }
 
 function createWindow() {
@@ -279,7 +291,7 @@ function createWindow() {
     minHeight: 480,
     show: false,
     backgroundColor: TITLEBAR[theme].color,
-    title: "Folio",
+    title: "DRPDF",
     icon: path.join(__dirname, "icon.png"),
     titleBarStyle: "hidden",
     // macOS keeps its traffic lights (inset into the top bar); Windows and Linux draw their window
@@ -300,8 +312,10 @@ function createWindow() {
   const cameraOwner = win.webContents;
   const trustedCameraOrigin = isAppUrl;
   // Folio's own page may write (never read) the clipboard, for its Copy buttons.
+  // M14/T05: the screenshot overlay offers a Copy button too, so grant it the same sanitized write.
   const clipboardWrite = (contents, permission, url) =>
-    contents === cameraOwner && permission === "clipboard-sanitized-write" && isAppUrl(url ?? "");
+    (contents === cameraOwner || contents === overlayWin?.webContents)
+      && permission === "clipboard-sanitized-write" && isAppUrl(url ?? "");
   cameraOwner.session.setPermissionCheckHandler((contents, permission, origin, details) =>
     contents === cameraOwner && permission === "media" && trustedCameraOrigin(details.requestingUrl || origin) && details.mediaType === "video");
   cameraOwner.session.setPermissionRequestHandler((contents, permission, callback, details) => {
@@ -309,7 +323,7 @@ function createWindow() {
     if (contents !== cameraOwner || permission !== "media" || !details.isMainFrame
       || !trustedCameraOrigin(details.requestingUrl) || !details.mediaTypes?.length
       || details.mediaTypes.some(type => type !== "video")) return callback(false);
-    dialog.showMessageBox(win, { type: "question", title: isZh() ? "使用摄像头拍摄签名？" : "Use camera for signature?", message: isZh() ? "是否允许 Folio 使用摄像头拍摄签名？" : "Allow Folio to use your camera to capture a signature?",
+    dialog.showMessageBox(win, { type: "question", title: isZh() ? "使用摄像头拍摄签名？" : "Use camera for signature?", message: isZh() ? "是否允许 DRPDF 使用摄像头拍摄签名？" : "Allow DRPDF to use your camera to capture a signature?",
       detail: isZh() ? "摄像头画面仅在本机处理，不会请求麦克风权限。" : "Camera images are processed on this device. No microphone is requested.", buttons: [isZh() ? "允许使用摄像头" : "Allow camera", isZh() ? "取消" : "Cancel"], defaultId: 1, cancelId: 1 })
       .then(result => callback(result.response === 0)).catch(() => callback(false));
   });
@@ -380,12 +394,85 @@ function createWindow() {
       cancelId: 1,
       title: isZh() ? "未保存的更改" : "Unsaved changes",
       message: isZh() ? "有一个或多个标签页包含未保存的更改。" : "One or more tabs have unsaved changes.",
-      detail: isZh() ? `请在每个标记的标签页中按 ${IS_MAC ? "⌘S" : "Ctrl+S"} 保存副本，然后再关闭 Folio。` : `Press ${IS_MAC ? "⌘S" : "Ctrl+S"} in each marked tab to save a copy before closing Folio.`,
+      detail: isZh() ? `请在每个标记的标签页中按 ${IS_MAC ? "⌘S" : "Ctrl+S"} 保存副本，然后再关闭 DRPDF。` : `Press ${IS_MAC ? "⌘S" : "Ctrl+S"} in each marked tab to save a copy before closing DRPDF.`,
     });
     if (choice === 0) e.preventDefault();
   });
 
   win.on("closed", () => { clearTimeout(windowTimer); win = null; rendererReady = false; if (printMenuItem) printMenuItem.enabled = false; });
+}
+
+// ── M14/T04+T05: screenshot → selection → OCR → offline translation ───────────────────────────
+// The overlay shares the main window's preload and default session, so it inherits the app://
+// protocol, CSP and clipboard-write permission. It is created only AFTER the screen is captured,
+// otherwise the capture would contain the overlay itself.
+function createOverlay(dataUrl) {
+  const previous = overlayWin;
+  if (previous && !previous.isDestroyed()) previous.close();
+  overlayWin = new BrowserWindow({
+    fullscreen: true,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    resizable: false,
+    movable: false,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: false,
+      backgroundThrottling: false,
+    },
+  });
+  // Bind every handler to this exact instance: a stale "closed" event from a previous
+  // overlay must not clear the reference to the new one (that would break IPC trust).
+  const current = overlayWin;
+  // M16/T01: global Escape safety net while the overlay is open, even if keyboard focus is
+  // stuck elsewhere. Unregistered on close so main-window dialogs keep their own Escape key.
+  if (!TEST_HIDDEN) {
+    globalShortcut.register("Escape", () => {
+      if (overlayWin && !overlayWin.isDestroyed()) overlayWin.close();
+    });
+  }
+  current.loadURL(DEV_URL ? DEV_URL + "/screenshot.html" : "app://folio/screenshot.html");
+  current.once("ready-to-show", () => {
+    if (current.isDestroyed()) return;
+    // The preload caches this event, so a React mount that happens later still receives the image.
+    current.webContents.send("folio:screenshot-result", dataUrl);
+    current.show();
+    // M16/T01: claim keyboard focus so the overlay's Escape handler actually receives keys.
+    current.focus();
+    current.webContents.focus();
+  });
+  current.on("closed", () => {
+    if (!TEST_HIDDEN) globalShortcut.unregister("Escape");
+    if (overlayWin === current) overlayWin = null;
+    if (win && !win.isDestroyed() && !TEST_HIDDEN) win.show();
+  });
+}
+
+async function startScreenshot() {
+  try {
+    // A zero thumbnailSize means "don't generate thumbnails at all", which would give us an
+    // empty image. Ask for the primary display at native resolution instead (better OCR too).
+    const display = screen.getPrimaryDisplay();
+    const scale = display.scaleFactor || 1;
+    const thumbnailSize = {
+      width: Math.max(1, Math.round(display.size.width * scale)),
+      height: Math.max(1, Math.round(display.size.height * scale)),
+    };
+    const sources = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize });
+    const source = sources[0];
+    if (!source || source.thumbnail.isEmpty()) return;
+    const dataUrl = source.thumbnail.toDataURL();
+    if (!dataUrl) return;
+    createOverlay(dataUrl);
+  } catch (error) {
+    // A missing screen-recording permission shows up here; never take down the app for it.
+    logConvert(`screenshot failed: ${error?.stack || error}`);
+  }
 }
 
 function setupMacMenu() {
@@ -515,12 +602,12 @@ async function downloadPdf(url, approvedLocal, signal) {
     request.on("redirect", (_status, _method, redirectUrl) => {
       const next = new URL(redirectUrl, url);
       if (++hops > 10) return finish({ error: isZh() ? "该链接重定向次数过多。" : "That link redirects too many times." });
-      if (next.protocol !== "http:" && next.protocol !== "https:") return finish({ error: isZh() ? "该链接重定向到了 Folio 无法打开的地址。" : "That link redirects somewhere Folio can't open." });
+      if (next.protocol !== "http:" && next.protocol !== "https:") return finish({ error: isZh() ? "该链接重定向到了 DRPDF 无法打开的地址。" : "That link redirects somewhere DRPDF can't open." });
       url = next;
       request.followRedirect();
     });
     request.on("error", () => finish({ error: guard.refusedLocal()
-      ? (isZh() ? "该链接指向本地网络地址，Folio 未继续访问。" : "That link leads to a local network address, so Folio didn't follow it.") : (isZh() ? `无法连接 ${url.hostname}。` : `Couldn't reach ${url.hostname}.`) }));
+      ? (isZh() ? "该链接指向本地网络地址，DRPDF 未继续访问。" : "That link leads to a local network address, so DRPDF didn't follow it.") : (isZh() ? `无法连接 ${url.hostname}。` : `Couldn't reach ${url.hostname}.`) }));
     request.on("response", (response) => {
       if (response.statusCode < 200 || response.statusCode >= 300) {
         return finish({ error: isZh() ? `服务器返回了 ${response.statusCode}${response.statusMessage ? " " + response.statusMessage : ""}。` : `The server responded with ${response.statusCode}${response.statusMessage ? " " + response.statusMessage : ""}.` });
@@ -610,6 +697,10 @@ if (!app.requestSingleInstanceLock()) {
     ai.register(handle, (channel, payload) => win?.webContents.send(channel, payload), { confirmLocal: (url, addresses) => confirmLocalAddress(url, addresses) });
     registerPrinting(handle, () => win);
     dictionary.register(handle);
+    spellcheck.register(handle);
+    draftExport.register(handle, () => win);
+    // M24: rebind the global screenshot hotkey from the Keyboard shortcuts dialog.
+    handle("folio:set-screenshot-shortcut", (_event, accelerator) => registerScreenshotHotkey(accelerator));
 
     handle("folio:ready", () => {
       rendererReady = true;
@@ -685,12 +776,44 @@ if (!app.requestSingleInstanceLock()) {
       }
     });
 
+    // M14/T04+T05: screen capture can be started from the main window (or a test) as well as the hotkey.
+    handle("folio:capture-screen", () => { void startScreenshot(); return true; });
+    on("folio:screenshot-done", () => { if (overlayWin && !overlayWin.isDestroyed()) overlayWin.close(); });
+    // M17: the overlay's "connect AI" entry closes itself and opens Ask AI settings in the main window.
+    handle("folio:open-ai-settings", () => {
+      if (overlayWin && !overlayWin.isDestroyed()) overlayWin.close();
+      if (win && !win.isDestroyed()) {
+        win.show();
+        win.webContents.send("folio:open-ai-settings");
+      }
+      return true;
+    });
+
     setupMacMenu();
     createWindow();
     setupAutoUpdate();
+    // Hidden test launches don't steal the global hotkey from the developer's machine.
+    if (!TEST_HIDDEN) {
+      registerScreenshotHotkey("CommandOrControl+Shift+S");
+    }
   });
+
+  // M24: rebindable global screenshot hotkey, persisted by the renderer in localStorage.
+  function registerScreenshotHotkey(accelerator) {
+    if (TEST_HIDDEN) return true;
+    const safe = typeof accelerator === "string" && accelerator.trim() ? accelerator.trim() : "CommandOrControl+Shift+S";
+    globalShortcut.unregister(screenshotHotkey);
+    const registered = globalShortcut.register(safe, () => {
+      if (overlayWin && !overlayWin.isDestroyed()) overlayWin.close();
+      else void startScreenshot();
+    });
+    if (registered) screenshotHotkey = safe;
+    else logConvert(`Couldn't register the screenshot shortcut: ${safe}`);
+    return registered;
+  }
 
   // macOS apps stay running with no windows; clicking the Dock icon opens a new one.
   app.on("window-all-closed", () => { if (!IS_MAC) app.quit(); });
+  app.on("will-quit", () => globalShortcut.unregisterAll());
   app.on("activate", () => { if (app.isReady() && !win) createWindow(); });
 }

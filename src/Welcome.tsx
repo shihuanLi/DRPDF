@@ -5,7 +5,6 @@ import { keys } from "./platform";
 import { formatBytes } from "./Dialogs";
 import { t as translated, useT } from "./i18n";
 import { updateSummary } from "./updates";
-import { CUSTOM_BUILD_LABEL } from "./productInfo";
 
 function timeAgo(t: number) {
   const s = (Date.now() - t) / 1000;
@@ -47,7 +46,7 @@ function UpdateLine({ status }: { status: UpdateStatus }) {
         <>
           {" · "}
           <button className="link version-action" onClick={() => void desktop.openDownload()}>
-            {t("Download Folio ")}{status.version}
+            {t("Download DRPDF ")}{status.version}
           </button>
         </>
       );
@@ -175,7 +174,7 @@ export function Welcome({ active, onPick, onOpenUrl, onOpenRecent, onSample, onO
 
         {version && (
           <p className="version">
-            {t("Folio ")}{version} · {t("Custom build")} {CUSTOM_BUILD_LABEL}
+            {t("DRPDF ")}{version}
             {update && <UpdateLine status={update} />}
           </p>
         )}

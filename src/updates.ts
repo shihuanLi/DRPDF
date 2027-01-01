@@ -6,7 +6,7 @@ export function updateSummary(status: UpdateStatus): string {
     case "checking": return t("Checking for updates…");
     case "downloading": return t("Downloading ") + `${status.version} (${status.percent ?? 0}%)`;
     case "ready": return t("Version ") + `${status.version} ` + t("is ready to install.");
-    case "available": return t("Folio ") + `${status.version} ` + t("is available to download.");
+    case "available": return t("DRPDF ") + `${status.version} ` + t("is available to download.");
     case "latest": return t("You're up to date.");
     case "error": return t("Couldn't check for updates. ") + (status.message ?? t("Try again."));
     case "unsupported":

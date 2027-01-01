@@ -50,7 +50,7 @@ function agentDocument(systemPrompt) {
   return [
     "---",
     "name: folio",
-    "description: Folio PDF reading assistant",
+    "description: DRPDF PDF reading assistant",
     "tools: []",
     "mainAgent: true",
     "subagent: false",

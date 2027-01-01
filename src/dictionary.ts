@@ -6,6 +6,7 @@
 // A future online engine only needs to implement this interface — no call site changes.
 
 import { readSetting, writeSetting } from "./preferences";
+import { enhanceGlossTranslation } from "./lib/offlineTranslate";
 
 export interface WordCardData {
   word: string;
@@ -158,11 +159,21 @@ export const translator: TranslateAdapter = {
     const key = text.trim().slice(0, 2000);
     if (USE_CACHE && Object.prototype.hasOwnProperty.call(sentenceCache, key)) return sentenceCache[key];
     const result = await desktopAdapter.translateSentence(text);
+    // M14/T03: enhance only the two offline gloss engines; online/AI engines pass through
+    // unchanged. The enhanced result is cached under the same key so the next read is instant.
+    const final = /^(browser-gloss|offline-gloss)$/.test(result.engine ?? "")
+      ? { ...result, ...enhanceGlossTranslation({
+          text: result.text,
+          glosses: result.glosses,
+          translation: result.translation,
+          engine: result.engine ?? "",
+        }) }
+      : result;
     if (USE_CACHE) {
-      sentenceCache[key] = result;
+      sentenceCache[key] = final;
       writeCache(SENTENCE_CACHE_KEY, sentenceCache);
     }
-    return result;
+    return final;
   },
 };
 

@@ -94,7 +94,7 @@ export function NotesPanel({ state, onExport, persisted, onReveal, onNote, onRem
       {other > 0 && <p className="notes-foot">{t("Plus")} {other} {t(other === 1 ? "drawing" : "drawings")} {t("on the pages.")}</p>}
       <p className="notes-foot">
         {keys(persisted ? t("Saved automatically on this computer. Ctrl+S saves a PDF copy that includes them.")
-          : t("Password-protected documents aren't saved in Folio. Use Ctrl+S to keep a copy with your highlights."))}
+          : t("Password-protected documents aren't saved in DRPDF. Use Ctrl+S to keep a copy with your highlights."))}
       </p>
     </div>
   );

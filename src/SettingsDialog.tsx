@@ -8,7 +8,6 @@ import { CustomEndpointSettings } from "./CustomEndpointSettings";
 import { ChineseProviderSettings } from "./ChineseProviderSettings";
 import { getLocale, setLocale, subscribeLocale, useT, type Locale } from "./i18n";
 import { updateSummary } from "./updates";
-import { CUSTOM_BUILD_LABEL } from "./productInfo";
 import { readSignatures } from "./signatures";
 import { ScanLanguagePicker } from "./ScanLanguagePicker";
 import type { ScanLanguage } from "./scanLanguage";
@@ -88,9 +87,9 @@ function Choice<T extends string>({ value, options, onChange, label }: { value: 
 
 const storedCategories = {
   notes: { label: "Saved annotations", action: "Clear annotations", question: "Clear all saved annotations?",
-    detail: "This permanently removes the highlights, drawings, text boxes, notes, and bookmarks Folio saved on this device. Your PDF files are kept." },
+    detail: "This permanently removes the highlights, drawings, text boxes, notes, and bookmarks DRPDF saved on this device. Your PDF files are kept." },
   ai: { label: "Ask AI conversations", action: "Clear chats", question: "Clear all saved chats?",
-    detail: "This permanently removes the Ask AI conversations Folio saved on this device." },
+    detail: "This permanently removes the Ask AI conversations DRPDF saved on this device." },
 } as const;
 
 function StoredData() {
@@ -212,6 +211,12 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, bgT
             <button key={name} type="button" aria-current={section === name ? "page" : undefined}
               onClick={() => { setSection(name); setError(null); }}>{t(name)}</button>)}
         </nav>
+        {/* M17: make the local-vs-AI split visible at a glance so users know which path needs AI. */}
+        <div className="settings-source-guide" role="note">
+          <span className="source-badge source-badge-local">{t("Local dictionary · offline")}</span>
+          <span className="source-badge source-badge-ai">{t("AI translate")}</span>
+          <p>{t("Words and phrases use the local offline dictionary (no AI tokens); sentence and screenshot translation use AI (connect a provider in Ask AI).")}</p>
+        </div>
         {section === "General" && <><Section title={t("Appearance")}>
           <Row label={t("Theme")}>
             <Choice label={t("Theme")} value={theme === "dark" ? "dark" : "light"} onChange={onTheme}
@@ -352,8 +357,8 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, bgT
               <Row label={t("Automatic updates")} hint={autoUpdate === false
                 ? t("Off: no background checks or downloads. You can still check manually.")
                 : notifyOnly
-                  ? t("Folio checks for new versions and lets you know; download them from the releases page.")
-                  : t("Downloads updates in the background and installs them when Folio closes.")}>
+                  ? t("DRPDF checks for new versions and lets you know; download them from the releases page.")
+                  : t("Downloads updates in the background and installs them when DRPDF closes.")}>
                 <Switch label={t("Automatic updates")} checked={autoUpdate === true} disabled={autoUpdate === null || savingUpdate} onChange={async (on) => {
                   setSavingUpdate(true);
                   setError(null);
@@ -363,7 +368,7 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, bgT
                 }} />
               </Row>
             )}
-            <Row label={`Folio ${info?.version ?? ""} · ${t("Custom build")} ${CUSTOM_BUILD_LABEL}`.trim()} hint={updateSummary(status) || (status.checkedAt ? t("Last checked ") + new Date(status.checkedAt).toLocaleString() : undefined)}>
+            <Row label={`DRPDF ${info?.version ?? ""}`} hint={updateSummary(status) || (status.checkedAt ? t("Last checked ") + new Date(status.checkedAt).toLocaleString() : undefined)}>
               {updatable ? (
                 <button className="btn ghost" disabled={status.state === "checking" || status.state === "downloading"}
                   onClick={() => status.state === "ready" ? desktop.installUpdate() : status.state === "available" ? void desktop.openDownload() : desktop.checkForUpdates()}>
@@ -375,8 +380,8 @@ export function SettingsDialog({ initialSection = "General", theme, onTheme, bgT
         )}
 
         {section === "General" && <Section title={t("About")}>
-          <Row label={t("What's new")} hint={t("Changes in each version of Folio.")}>
-            <button className="btn ghost" onClick={onOpenChangelog}>{t("View changelog")}</button>
+          <Row label={t("Custom version history")} hint={t("DRPDF custom version history.")}>
+            <button className="btn ghost" onClick={onOpenChangelog}>{t("View version history")}</button>
           </Row>
         </Section>}
 

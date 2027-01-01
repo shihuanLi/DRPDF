@@ -5,6 +5,8 @@ import { checkPdfSize } from "./pdfInput";
 import { replacePageImage, insertPageImage } from "./pdfImageEdit";
 import { isArabicText, isUnreadableText, unsupportedDirection, RIGHT_TO_LEFT_MESSAGE } from "./textDirection";
 import { isCentered, lineMiddle } from "./linePlacement";
+import { clusterParagraphs, type ParagraphBlock } from "./paragraphLayout";
+import { reflowBlockInPdfium } from "./pdfReflow";
 
 export interface EditTarget {
   index: number;
@@ -17,12 +19,16 @@ export interface EditTarget {
   /** Unrotated PDF coordinates, shared with pdf.js's page viewport. */
   box: number[];
   style?: { matrix?: number[]; anchor?: number[]; origin: number[]; axis: number[]; size: number; flags: number; bold: boolean; color: string };
+  /** Font/size/color/flags signature without baseline coordinates (A1 clustering). */
+  styleKey?: string;
+  /** PDF text render mode; clustering accepts [0, 2]. */
+  renderMode?: number;
 }
-export type Change = { kind: "text"; index: number; text: string } | { kind: "image"; index: number; file: File }
+export type Change = { kind: "text"; index: number; text: string; blockId?: string } | { kind: "image"; index: number; file: File }
   | { kind: "insertImage"; file: File; box: number[]; rotation: number };
 export type EditorRequest = { rotations: number[]; snapshot: Uint8Array; password?: string }
   | { source: Uint8Array } | { page: number } | { page: number; change: Change; snapshot: Uint8Array };
-export type EditorReply = { page: number; targets: EditTarget[] } | { bytes: Uint8Array } | { error: string; page?: number };
+export type EditorReply = { page: number; targets: EditTarget[]; blocks?: ParagraphBlock[] } | { bytes: Uint8Array } | { error: string; page?: number };
 
 const ready = (async () => {
   const response = await fetch(wasmUrl);
@@ -144,6 +150,10 @@ function pageView(m: WrappedPdfiumModule, page: number) {
   if (count > 20000) throw new Error("This page has too many objects to edit.");
   const chars = objectText(m, page);
   const targets: EditTarget[] = [];
+  const objectTypes: number[] = new Array(count).fill(0);
+  const vectorBoxes: { index: number; box: number[] }[] = [];
+  const mediaBox = buffer(m, 16, ptr => m.FPDFPage_GetMediaBox(page, ptr, ptr + 4, ptr + 8, ptr + 12)
+    ? Array.from(m.pdfium.HEAPF32.subarray(ptr / 4, ptr / 4 + 4)) as number[] : [0, 0, 612, 792]);
   let imageCount = 0;
   const pieces = new Map<EditTarget, { text: string; order: number; spaceBefore: boolean }[]>();
   buffer(m, 32, ptr => {
@@ -151,6 +161,10 @@ function pageView(m: WrappedPdfiumModule, page: number) {
     for (let index = 0; index < count; index++) {
       const obj = m.FPDFPage_GetObject(page, index);
       const type = m.FPDFPageObj_GetType(obj);
+      objectTypes[index] = type;
+      if (type === 2 && m.FPDFPageObj_GetBounds(obj, ptr, ptr + 4, ptr + 8, ptr + 12)) {
+        vectorBoxes.push({ index, box: Array.from(m.pdfium.HEAPF32.subarray(ptr / 4, ptr / 4 + 4)) as number[] });
+      }
       const ordinal = type === 3 ? imageCount++ : 0;
       if (type !== 1 && type !== 3 && type !== 5) continue;
       if (!m.FPDFPageObj_GetBounds(obj, ptr, ptr + 4, ptr + 8, ptr + 12)) continue;
@@ -185,7 +199,8 @@ function pageView(m: WrappedPdfiumModule, page: number) {
         return get(obj, ptr, ptr + 4, ptr + 8, ptr + 12) ? m.pdfium.HEAP32.subarray(ptr / 4, ptr / 4 + 4).join(",") : null;
       };
       const fill = mode === 1 ? "" : color(false), stroke = mode === 0 ? "" : color(true);
-      const style = [m.FPDFTextObj_GetFont(obj), size, a, b, c, d, y, fill, stroke, mode, m.FPDFPageObj_GetMarkedContentID(obj)].join("/");
+      const font = m.FPDFTextObj_GetFont(obj);
+      const style = [font, size, a, b, c, d, y, fill, stroke, mode, m.FPDFPageObj_GetMarkedContentID(obj)].join("/");
       const backwards = previous && x < previous.x && (isArabicText(label) || isArabicText(previous.target.label));
       const gap = !previous ? 0 : backwards ? previous.left - right : x - previous.right;
       const em = size * a;
@@ -201,9 +216,8 @@ function pageView(m: WrappedPdfiumModule, page: number) {
           Math.max(target.box[2], box[2]), Math.max(target.box[3], box[3])];
         previous.left = left; previous.right = right; previous.x = x;
       } else {
-        const font = m.FPDFTextObj_GetFont(obj);
         const ink = (fill || stroke || "0,0,0,255").split(",").slice(0, 3);
-        const target: EditTarget = { index, end: index, kind: "text", label, box,
+        const target: EditTarget = { index, end: index, kind: "text", label, box, renderMode: mode,
           style: { matrix: [a,b,c,d,x,y], origin: [x, y], axis: [a, b], size: size * Math.hypot(c, d), flags: m.FPDFFont_GetFlags(font),
             bold: m.FPDFFont_GetWeight(font) >= 600, color: `rgb(${ink.join(" ")})` } };
         targets.push(target);
@@ -233,7 +247,9 @@ function pageView(m: WrappedPdfiumModule, page: number) {
     style.anchor = [x+a*width,y+b*width];
   }
   // Some visible glyphs map solely to control codes that trim() would discard.
-  return { targets: targets.filter(t => (t.label.trim() || isUnreadableText(t.label)) && t.box[2] > t.box[0] && t.box[3] > t.box[1]), imageCount };
+  const visible = targets.filter(t => (t.label.trim() || isUnreadableText(t.label)) && t.box[2] > t.box[0] && t.box[3] > t.box[1]);
+  const blocks = clusterParagraphs(visible, mediaBox, { objectTypes, vectorBoxes });
+  return { targets: visible, blocks, imageCount };
 }
 
 function save(m: WrappedPdfiumModule, doc: number) {
@@ -312,6 +328,15 @@ function replaceText(m: WrappedPdfiumModule, page: number, target: EditTarget, t
     throw new Error("Enter a single line of text.");
   }
   if (unsupportedDirection(target.label) || unsupportedDirection(text)) throw new Error(RIGHT_TO_LEFT_MESSAGE);
+  if (text) {
+    const size = (text.length + 1) * 2;
+    buffer(m, size, ptr => {
+      m.pdfium.stringToUTF16(text, ptr, size);
+      if (!m.FPDFText_SetText(obj, ptr)) throw new Error("Couldn't change this text.");
+    });
+  }
+  // Subset fonts can silently substitute a missing glyph. Read back the changed object before accepting it.
+  if (text && objectText(m, page).get(obj)?.label !== text) throw new Error("This font can't display all of those characters.");
   const firstToRemove = text ? target.index + 1 : target.index;
   for (let i = target.end; i >= firstToRemove; i--) {
     const fragment = m.FPDFPage_GetObject(page, i);
@@ -319,13 +344,74 @@ function replaceText(m: WrappedPdfiumModule, page: number, target: EditTarget, t
     m.FPDFPageObj_Destroy(fragment);
   }
   if (!text) return;
-  const size = (text.length + 1) * 2;
-  buffer(m, size, ptr => {
-    m.pdfium.stringToUTF16(text, ptr, size);
-    if (!m.FPDFText_SetText(obj, ptr)) throw new Error("Couldn't change this text.");
+  fitTextToLineSpace(m, page, obj, target);
+}
+
+interface BaselineSpan { u0: number; u1: number; n0: number; n1: number }
+
+function spanForQuad(quad: Float32Array, ux: number, uy: number, nx: number, ny: number): BaselineSpan {
+  const us = [quad[0] * ux + quad[1] * uy, quad[2] * ux + quad[3] * uy, quad[4] * ux + quad[5] * uy, quad[6] * ux + quad[7] * uy];
+  const ns = [quad[0] * nx + quad[1] * ny, quad[2] * nx + quad[3] * ny, quad[4] * nx + quad[5] * ny, quad[6] * nx + quad[7] * ny];
+  return { u0: Math.min(...us), u1: Math.max(...us), n0: Math.min(...ns), n1: Math.max(...ns) };
+}
+
+function objectBaselineSpan(m: WrappedPdfiumModule, obj: number, ux: number, uy: number, nx: number, ny: number): BaselineSpan | undefined {
+  return buffer(m, 32, ptr => {
+    if (!m.FPDFPageObj_GetRotatedBounds(obj, ptr)) return undefined;
+    return spanForQuad(m.pdfium.HEAPF32.subarray(ptr / 4, ptr / 4 + 8), ux, uy, nx, ny);
   });
-  // Subset fonts can silently substitute a missing glyph. Read back the changed object before accepting it.
-  if (objectText(m, page).get(obj)?.label !== text) throw new Error("This font can't display all of those characters.");
+}
+
+// PDFs that position each glyph separately keep neighboring words and punctuation at fixed absolute origins.
+// Condense the replacement horizontally (PDF text matrix a,b) into the free space along its own baseline so a
+// longer replacement never paints over those untouched objects. Baseline and font height stay unchanged.
+function fitTextToLineSpace(m: WrappedPdfiumModule, page: number, obj: number, target: EditTarget) {
+  const [a, b, c, d, e, f] = buffer(m, 24, ptr => {
+    if (!m.FPDFPageObj_GetMatrix(obj, ptr)) return [] as number[];
+    return Array.from(m.pdfium.HEAPF32.subarray(ptr / 4, ptr / 4 + 6));
+  });
+  if (!Number.isFinite(a) || Math.hypot(a, b) <= 0 || a * d - b * c === 0) return;
+  const matrix = [a, b, c, d, e, f];
+  const axisLength = Math.hypot(a, b), ux = a / axisLength, uy = b / axisLength, nx = -uy, ny = ux;
+  const [l, lo, r, hi] = target.box;
+  const corners = [[l, lo], [l, hi], [r, lo], [r, hi]];
+  const origU = corners.map(([x, y]) => x * ux + y * uy), origN = corners.map(([x, y]) => x * nx + y * ny);
+  const origU0 = Math.min(...origU), origU1 = Math.max(...origU), origN0 = Math.min(...origN), origN1 = Math.max(...origN);
+  const size = target.style?.size || axisLength;
+  const originU = () => matrix[4] * ux + matrix[5] * uy;
+  const tolU = size * 0.06, nPad = size * 0.2;
+  let rightNeighbor: number | undefined, leftNeighbor: number | undefined;
+  const count = m.FPDFPage_CountObjects(page);
+  for (let i = 0; i < count; i++) {
+    const other = m.FPDFPage_GetObject(page, i);
+    if (!other || other === obj) continue;
+    const s = objectBaselineSpan(m, other, ux, uy, nx, ny);
+    if (!s || (s.u1 - s.u0 < 0.05 && s.n1 - s.n0 < 0.05)) continue; // Ignore zero-area space objects.
+    if (s.n1 < origN0 - nPad || s.n0 > origN1 + nPad) continue; // Different line.
+    if (s.u0 >= origU1 - tolU && s.u1 > originU()) rightNeighbor = rightNeighbor === undefined ? s.u0 : Math.min(rightNeighbor, s.u0);
+    if (s.u1 <= origU0 + tolU && s.u0 < originU()) leftNeighbor = leftNeighbor === undefined ? s.u1 : Math.max(leftNeighbor, s.u1);
+  }
+  const gap = Math.max(0.4, size * 0.04);
+  const rightLimit = rightNeighbor === undefined ? Infinity : rightNeighbor - gap;
+  const leftLimit = leftNeighbor === undefined ? -Infinity : leftNeighbor + gap;
+  if (rightLimit <= leftLimit + size * 0.5) return;
+  const applyMatrix = () => buffer(m, 24, ptr => {
+    m.pdfium.HEAPF32.set(matrix, ptr / 4);
+    if (!m.FPDFPageObj_SetMatrix(obj, ptr)) throw new Error("Couldn't fit the changed text.");
+  });
+  for (let pass = 0; pass < 4; pass++) {
+    const s = objectBaselineSpan(m, obj, ux, uy, nx, ny);
+    if (!s) return;
+    if (s.u1 > rightLimit && s.u1 > originU()) {
+      const scale = Math.min(1, Math.max(0.05, (rightLimit - originU()) / (s.u1 - originU())));
+      matrix[0] *= scale; matrix[1] *= scale;
+      applyMatrix();
+    } else if (s.u0 < leftLimit) {
+      const shift = leftLimit - s.u0;
+      matrix[4] += ux * shift; matrix[5] += uy * shift;
+      applyMatrix();
+    } else break;
+  }
 }
 
 self.onmessage = async ({ data }: MessageEvent<EditorRequest>) => {
@@ -348,14 +434,22 @@ self.onmessage = async ({ data }: MessageEvent<EditorRequest>) => {
     }
     const { page } = data;
     if (!("change" in data)) {
-      const { targets } = await withPage(m, source, page, (_doc, handle) => pageView(m, handle));
-      self.postMessage({ page, targets } satisfies EditorReply);
+      const { targets, blocks } = await withPage(m, source, page, (_doc, handle) => pageView(m, handle));
+      self.postMessage({ page, targets, blocks } satisfies EditorReply);
       return;
     }
     const { change, snapshot } = data;
     const result = withPage(m, snapshot, page, async (doc, handle) => {
       if (change.kind === "insertImage") return insertPageImage(snapshot, page, change.file, change.box, change.rotation);
-      const { targets, imageCount } = pageView(m, handle);
+      const { targets, blocks, imageCount } = pageView(m, handle);
+      if (change.kind === "text" && change.blockId) {
+        const block: ParagraphBlock | undefined = blocks.find(b => b.id === change.blockId);
+        if (!block || change.index < block.firstIndex || change.index > block.lastIndex) {
+          throw new Error("Select the paragraph again.");
+        }
+        await reflowBlockInPdfium(m, doc, handle, block, change.text);
+        return save(m, doc);
+      }
       const target = targets.find(t => t.index === change.index && t.kind === change.kind);
       if (!target) throw new Error("Select the item again.");
       if (change.kind === "image") return replacePageImage(snapshot, page, target.ordinal!, imageCount, change.file);
